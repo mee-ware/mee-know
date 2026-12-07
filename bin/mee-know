@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""mee-know: a local-first, proactive knowledge base for coding agents.
+
+It does three things:
+  index   read markdown files and send them to a local Agent Memory service
+  search  query that service and mark the current session as "searched"
+  gate    block a tool call until the session has searched
+
+The gate is deliberately small: the policy lives in the calling agent, the
+state is one JSON file per session. No LLM is called by this program.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import pathlib
+import re
+import sys
+import urllib.error
+import urllib.request
+
+HOME = pathlib.Path.home()
+BASE_URL = os.environ.get("MEE_KNOW_URL", "http://127.0.0.1:3111").rstrip("/")
+SECRET_FILE = pathlib.Path(
+    os.environ.get("MEE_KNOW_SECRET_FILE", str(HOME / ".agentmemory" / "secret"))
+).expanduser()
+STATE_DIR = pathlib.Path(
+    os.environ.get("MEE_KNOW_STATE", str(HOME / ".local" / "state" / "mee-know"))
+).expanduser()
+PROJECT = os.environ.get("MEE_KNOW_PROJECT", "mee-know")
+CHUNK = 7000
+
+
+def secret() -> str:
+    try:
+        return SECRET_FILE.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def call(path: str, payload: dict | None = None) -> dict:
+    headers = {"Content-Type": "application/json"}
+    token = secret()
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    req = urllib.request.Request(BASE_URL + path, data=data, headers=headers)
+    with urllib.request.urlopen(req, timeout=180) as response:
+        body = response.read().decode("utf-8", "replace")
+    try:
+        return json.loads(body)
+    except ValueError:
+        return {"raw": body}
+
+
+def session_name(value: str | None) -> str:
+    raw = value or os.environ.get("MEE_KNOW_SESSION") or "default"
+    return re.sub(r"[^A-Za-z0-9_.-]+", "_", raw)[:120] or "default"
+
+
+def state_path(session: str) -> pathlib.Path:
+    return STATE_DIR / (session + ".json")
+
+
+def read_state(session: str) -> str:
+    try:
+        return str(json.loads(state_path(session).read_text())["status"])
+    except (OSError, ValueError, KeyError):
+        return "pending"
+
+
+def write_state(session: str, status: str) -> None:
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    state_path(session).write_text(json.dumps({"status": status}), encoding="utf-8")
+
+
+def cmd_prompt(args: argparse.Namespace) -> int:
+    write_state(session_name(args.session), "pending")
+    return 0
+
+
+def cmd_mark(args: argparse.Namespace) -> int:
+    write_state(session_name(args.session), "ready")
+    return 0
+
+
+def cmd_gate(args: argparse.Namespace) -> int:
+    session = session_name(args.session)
+    if read_state(session) == "ready":
+        return 0
+    tool = args.tool or "this tool"
+    print(
+        "mee-know: the knowledge base has not been searched in this session. "
+        "Run `mee-know search \"two or three words about the task\"` first, "
+        f"then retry {tool}.",
+        file=sys.stderr,
+    )
+    return 2
+
+
+def cmd_search(args: argparse.Namespace) -> int:
+    query = " ".join(args.query).strip()
+    if not query:
+        print("mee-know: empty query", file=sys.stderr)
+        return 2
+    session = session_name(args.session)
+    try:
+        data = call(
+            "/agentmemory/smart-search",
+            {"query": query, "limit": args.limit, "project": args.project or PROJECT},
+        )
+    except (urllib.error.URLError, OSError) as error:
+        print(f"mee-know: cannot reach {BASE_URL}: {error}", file=sys.stderr)
+        return 2
+    results = data.get("results") or []
+    for item in results:
+        title = item.get("title") or item.get("obsId") or "(untitled)"
+        text = (item.get("content") or item.get("text") or "").strip()
+        print(f"- {title}")
+        if text:
+            print("  " + re.sub(r"\s+", " ", text)[:300])
+    if not results:
+        print("mee-know: no results", file=sys.stderr)
+    write_state(session, "ready")
+    return 0
+
+
+def chunks(text: str, base: str):
+    if len(text) <= CHUNK:
+        return [(base, text)]
+    total = (len(text) + CHUNK - 1) // CHUNK
+    return [
+        (f"{base} (part {i + 1}/{total})", text[i * CHUNK:(i + 1) * CHUNK])
+        for i in range(total)
+    ]
+
+
+def cmd_index(args: argparse.Namespace) -> int:
+    root = pathlib.Path(args.path).expanduser().resolve()
+    if not root.exists():
+        print(f"mee-know: no such path: {root}", file=sys.stderr)
+        return 2
+    files = [root] if root.is_file() else sorted(root.rglob("*.md"))
+    sent = 0
+    for path in files:
+        if any(part in {".git", "node_modules", "__pycache__"} for part in path.parts):
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        relative = path.name if root.is_file() else str(path.relative_to(root))
+        for label, part in chunks(text, "FILE " + relative):
+            try:
+                call(
+                    "/agentmemory/remember",
+                    {
+                        "content": label + "\n" + part,
+                        "concepts": ["mee-know"],
+                        "project": args.project or PROJECT,
+                    },
+                )
+                sent += 1
+            except (urllib.error.URLError, OSError) as error:
+                print(f"mee-know: {relative}: {error}", file=sys.stderr)
+                return 2
+    print(f"indexed {sent} chunks from {len(files)} files")
+    return 0
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    try:
+        with urllib.request.urlopen(BASE_URL + "/agentmemory/livez", timeout=10) as response:
+            print("ok" if response.status == 200 else f"http {response.status}")
+            return 0 if response.status == 200 else 1
+    except (urllib.error.URLError, OSError) as error:
+        print(f"down: {error}")
+        return 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="mee-know", description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    prompt = sub.add_parser("prompt", help="reset the gate for a new user message")
+    prompt.add_argument("--session", default=None)
+    prompt.set_defaults(func=cmd_prompt)
+
+    mark = sub.add_parser("mark", help="mark the session as searched")
+    mark.add_argument("--session", default=None)
+    mark.set_defaults(func=cmd_mark)
+
+    gate = sub.add_parser("gate", help="exit 2 until the session has searched")
+    gate.add_argument("--session", default=None)
+    gate.add_argument("--tool", default=None)
+    gate.set_defaults(func=cmd_gate)
+
+    search = sub.add_parser("search", help="search the local knowledge base")
+    search.add_argument("query", nargs="+")
+    search.add_argument("--session", default=None)
+    search.add_argument("--limit", type=int, default=8)
+    search.add_argument("--project", default=None)
+    search.set_defaults(func=cmd_search)
+
+    index = sub.add_parser("index", help="index markdown files")
+    index.add_argument("path")
+    index.add_argument("--project", default=None)
+    index.set_defaults(func=cmd_index)
+
+    status = sub.add_parser("status", help="check the Agent Memory service")
+    status.set_defaults(func=cmd_status)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        return int(args.func(args))
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
