@@ -29,6 +29,9 @@ ognuno di loro mette a disposizione.
 
 ## Ispirazione (idee, non codice)
 
+- **OKF, Open Knowledge Format** di Google Cloud (giugno 2026): la conoscenza
+  autorevole in markdown dentro git, separata dal RAG. E' l'idea al centro
+  dell'architettura; nessuna specifica o codice e' stato copiato.
 - **Company Brain Starter Kit** di Dileep (kvsdileep), licenza MIT:
   https://github.com/kvsdileep/company-brain-starter-kit
   Ispirazione per la porta d'ingresso, il log di stato, la regola "fonte e

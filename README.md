@@ -36,7 +36,12 @@ oppure un Postgres gratuito come Supabase, 500 MB) senza toccare le note.
 
 E' un RAG, nel senso stretto: recupera le note e le mette nel contesto prima
 che il modello risponda. Non e' un database, non e' un modello, non e' un'app
-di note.
+di note. L'architettura e' il misto **OKF + RAG**: le note markdown sono la
+parte autorevole (Open Knowledge Format, Google Cloud, giugno 2026), la ricerca
+e' la parte RAG. La v0.2 fa la parte lessicale; l'indice semantico e' opzionale.
+
+La guida completa — caso M2 Pro, modelli locali (Qwen, MIMO, MTPLX), costi zero
+e limiti — sta in [docs/GUIDA.md](docs/GUIDA.md).
 
 - **Recupero:** grep sulle note (parole, non concetti), piu' la porta e lo
   stato. Niente vettori nella v0.2; l'indice semantico e' la strada dopo.
