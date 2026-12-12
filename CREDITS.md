@@ -1,37 +1,50 @@
-# Credits
+# Crediti
 
-mee-know is a thin client and a gate. The heavy lifting belongs to other
-projects; these are the ones that matter.
+La v0.2 non usa librerie di terze parti: solo la libreria standard di Python
+3.10 o superiore. Quello che segue e' il resto, diviso fra cio' che serve e
+cio' che non serve piu'.
 
-## Agent Memory
+## Quello che serve
 
-- **Project:** Agent Memory
-- **Author:** Rohit Ghumare
-- **License:** Apache-2.0
-- **Repository:** https://github.com/rohitg00/agentmemory
-- **Used for:** storage and semantic search of the knowledge base.
-- **What mee-know changes:** it provides a small CLI that calls the
-  `/agentmemory/remember` and `/agentmemory/smart-search` endpoints, and a
-  deterministic gate around tool calls. mee-know does not include or modify
-  Agent Memory's source.
+### Python
 
-## Qwen3-Embedding-0.6B
+- **Progetto:** Python
+- **Licenza:** PSF License
+- **Usato per:** la CLI `bin/mee-know` e i ganci in `hooks/claude-code/` e
+  `hooks/codex/`. Nessun pacchetto oltre alla libreria standard.
 
-- **Project:** Qwen3-Embedding-0.6B
-- **Author:** Qwen (Alibaba)
-- **License:** Apache-2.0
-- **Model card:** https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
-- **Used for:** the recommended local embedding model (1024 dimensions in the
-  reference setup).
+### Gli agenti che ospitano i ganci
 
-## OpenCode
+mee-know non contiene il loro codice: scrive un gancio con l'API pubblica che
+ognuno di loro mette a disposizione.
 
-- **Project:** OpenCode
-- **License:** see the upstream repository
-- **Repository:** https://github.com/anomalyco/opencode
-- **Used for:** the plugin API (`chat.message`, `shell.env`,
-  `tool.execute.before`) that runs the gate.
+- **Claude Code:** gancio `UserPromptSubmit`. Il gancio e' in
+  `hooks/claude-code/`.
+- **Codex:** lo stesso gancio, con i percorsi di Codex, in `hooks/codex/`.
+- **OpenCode** (https://github.com/anomalyco/opencode): plugin con
+  `chat.message`, in `hooks/opencode/`. Licenza di OpenCode: vedi il loro
+  repository.
+- **DeepSeek Harness (DSH):** plugin con l'evento `llm/stream`, in
+  `hooks/dsh/`.
 
-## Python
+## Quello che non serve piu'
 
-The `mee-know` CLI uses only the Python standard library.
+La v0.1 indicizzava le note in un servizio esterno e cercava per similarita'.
+La v0.2 usa `grep` e non chiama niente. Quindi, in questa versione, mee-know
+**non usa**:
+
+- **Agent Memory** (https://github.com/rohitg00/agentmemory, Apache-2.0):
+  servizio esterno di memoria con ricerca semantica. Era il backend della
+  v0.1. Resta un backend possibile per il futuro (`MEE_KNOW_BACKEND`), ma non
+  e' in questa versione e non e' richiesto per installarla.
+- **Qwen3-Embedding-0.6B** (Qwen, Apache-2.0,
+  https://huggingface.co/Qwen/Qwen3-Embedding-0.6B): modello di embedding
+  suggerito dalla v0.1. La v0.2 non usa embedding.
+
+Se mescoli le due versioni, la regola resta: i crediti si mettono solo per il
+codice che c'e' davvero.
+
+## Licenza
+
+MIT per il codice di mee-know. I progetti qui sopra mantengono la propria
+licenza e la propria paternita'.

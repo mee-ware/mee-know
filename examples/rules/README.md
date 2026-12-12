@@ -1,24 +1,28 @@
-# Writing memory files
+# Come si scrive una nota
 
-A memory file is plain markdown with a small frontmatter block:
+Una nota e' markdown con un frontmatter corto:
 
 ```markdown
 ---
-title: Short name
-description: One line that explains when this note matters.
-aliases: [word, other word]
+title: Nome corto
+description: Una riga che dice quando questa nota serve.
+aliases: [parola, altra parola]
 ---
 
-# The rule
+# La regola
 
-What should the agent do, and why.
+Cosa deve fare l'agente, e perche'.
 ```
 
-Guidelines:
+Regole:
 
-- One decision per file. A file that says three things is three memories.
-- Write the rule as an instruction, not as a story.
-- Put the reason after the rule; the reason is what lets an agent apply it to a
-  new case.
-- Keep examples fake. Never put customer names, emails, tokens or private URLs
-  in a memory file.
+- Una decisione per file. Un file che dice tre cose sono tre note.
+- Prima la regola, poi il motivo: il motivo e' cio' che permette di applicarla
+  a un caso nuovo.
+- `description` sta su una riga: e' quella che compare nella mappa della porta
+  d'ingresso.
+- `aliases`: le parole con cui l'utente o l'agente chiamerebbero la cosa, cosi'
+  la ricerca grep la trova.
+- Le note restano corte: oltre 40 righe e' un documento, non una nota.
+- Solo dati finti. Mai nomi, email, chiavi o indirizzi veri (vedi
+  `../memory/regole/niente-dati-veri.md`).

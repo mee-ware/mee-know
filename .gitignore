@@ -8,3 +8,7 @@ node_modules/
 *.sqlite
 *.sqlite3
 *.sqlite-*
+
+# stato locale (MEE_KNOW_STATE dentro il repo)
+.local/
+.mee-know/

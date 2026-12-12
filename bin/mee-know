@@ -1,102 +1,496 @@
 #!/usr/bin/env python3
-"""mee-know: a local-first, proactive knowledge base for coding agents.
+"""mee-know v0.2 - a proactive, grep-only knowledge base for coding agents.
 
-It does three things:
-  index   read markdown files and send them to a local Agent Memory service
-  search  query that service and mark the current session as "searched"
-  gate    block a tool call until the session has searched
+`mee-know context "<question>"` prints, before the model answers:
 
-The gate is deliberately small: the policy lives in the calling agent, the
-state is one JSON file per session. No LLM is called by this program.
+  1. the entry door (porta d'ingresso), generated from the notes' frontmatter:
+     rules, areas, a map of filename / title / description, chosen area;
+  2. the first two sections of the status file;
+  3. grep hits from the notes, at most 6 files, with path and line.
+
+The rendered block is saved in $MEE_KNOW_STATE/dove-siamo.json, keyed by area
+and folder mtime. If both are unchanged the saved block is reused instead of
+searching again. Nothing here calls a model or the network, and `context`
+never blocks: it always exits 0.
+
+`gate` is the optional blocker: it exits 2 until `search` (or `mark`) ran.
+The gate state is one JSON file per session in $MEE_KNOW_STATE.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
-import pathlib
 import re
 import sys
-import urllib.error
-import urllib.request
+import time
+from pathlib import Path
 
-HOME = pathlib.Path.home()
-BASE_URL = os.environ.get("MEE_KNOW_URL", "http://127.0.0.1:3111").rstrip("/")
-SECRET_FILE = pathlib.Path(
-    os.environ.get("MEE_KNOW_SECRET_FILE", str(HOME / ".agentmemory" / "secret"))
+VERSION = "0.2"
+
+MAP_LIMIT = 20          # door: at most this many notes in the map
+MAX_FILES = 6           # context: at most this many files in the results
+MAX_FILE_LINES = 2      # context: matching lines shown per file
+MAX_SEARCH_LINES = 20   # search: at most this many lines
+LINE_LIMIT = 160        # characters kept per matching line
+SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build"}
+STOPWORDS = frozenset("""
+the and for with that this how what when why does did should would could are was
+were have has had not but from into about all any can you your our their there
+here then than them they will just also more most some such only very over out
+che con per una uno gli del della dei delle come cosa quando perche sono essere
+fare deve devo anche piu molto sul sui nel nella alle allo dal dalla hai ho sia
+tra fra dopo prima dove quale quali quanto
+""".split())
+
+RULE = ("Regole: non inventare; se il fatto non e' qui, dillo; "
+        "cita il file e la data; dati dei clienti fuori.")
+STATUS_HEADER = "--- STATO (prime 2 sezioni di MEE_KNOW_STATUS) ---"
+RESULTS_HEADER = "--- RISULTATI (fino a 6 file, con percorso e riga) ---"
+DOOR_HEADER = "# mee-know \u2014 porta d'ingresso"
+
+
+def _env(name: str, default: str = "") -> str:
+    value = os.environ.get(name, "").strip()
+    return value if value else default
+
+
+BASE = Path(_env("MEE_KNOW_DIR", "./memory")).expanduser()
+STATUS_FILE = Path(_env("MEE_KNOW_STATUS", "./STATUS.md")).expanduser()
+STATE_DIR = Path(
+    _env("MEE_KNOW_STATE", str(Path.home() / ".local" / "state" / "mee-know"))
 ).expanduser()
-STATE_DIR = pathlib.Path(
-    os.environ.get("MEE_KNOW_STATE", str(HOME / ".local" / "state" / "mee-know"))
-).expanduser()
-PROJECT = os.environ.get("MEE_KNOW_PROJECT", "mee-know")
-CHUNK = 7000
+AREAS = tuple(a.strip() for a in os.environ.get("MEE_KNOW_AREAS", "").split(",") if a.strip())
+BACKEND = _env("MEE_KNOW_BACKEND", "grep")
+try:
+    MAX_AGE_DAYS = max(0, int(_env("MEE_KNOW_MAX_AGE_DAYS", "7")))
+except ValueError:
+    MAX_AGE_DAYS = 7
 
 
-def secret() -> str:
+# --------------------------------------------------------------------------- #
+# Notes: discovery, frontmatter, areas
+# --------------------------------------------------------------------------- #
+
+def _read(path: Path) -> str:
     try:
-        return SECRET_FILE.read_text(encoding="utf-8").strip()
+        return path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return ""
 
 
-def call(path: str, payload: dict | None = None) -> dict:
-    headers = {"Content-Type": "application/json"}
-    token = secret()
-    if token:
-        headers["Authorization"] = "Bearer " + token
-    data = json.dumps(payload).encode("utf-8") if payload is not None else None
-    req = urllib.request.Request(BASE_URL + path, data=data, headers=headers)
-    with urllib.request.urlopen(req, timeout=180) as response:
-        body = response.read().decode("utf-8", "replace")
+def _rel(path: Path) -> str:
     try:
-        return json.loads(body)
+        return str(path.relative_to(BASE))
     except ValueError:
-        return {"raw": body}
+        return str(path)
 
 
-def session_name(value: str | None) -> str:
-    raw = value or os.environ.get("MEE_KNOW_SESSION") or "default"
+def _areas() -> list[str]:
+    """Areas from MEE_KNOW_AREAS, or the subfolders that hold notes."""
+    if AREAS:
+        return list(AREAS)
+    if not BASE.is_dir():
+        return []
+    names = []
+    for child in BASE.iterdir():
+        if not child.is_dir() or child.name.startswith(".") or child.name in SKIP_DIRS:
+            continue
+        if any(child.rglob("*.md")):
+            names.append(child.name)
+    return sorted(names)
+
+
+def _note_paths(area: str = ".", use_areas: bool = True) -> list[Path]:
+    """Markdown notes: root files first, then by relative path; scoped to area."""
+    if BASE.is_file():
+        return [BASE] if BASE.suffix.lower() == ".md" else []
+    if not BASE.is_dir():
+        return []
+    found: list[Path] = []
+    for path in BASE.rglob("*.md"):
+        try:
+            rel = path.relative_to(BASE)
+        except ValueError:
+            continue
+        parents = rel.parts[:-1]
+        if any(part in SKIP_DIRS or part.startswith(".") for part in parents):
+            continue
+        if use_areas and AREAS and (not parents or parents[0] not in AREAS):
+            continue
+        if area and area != "." and (not parents or parents[0] != area):
+            continue
+        found.append(path)
+    found.sort(key=lambda p: (len(p.relative_to(BASE).parts), _rel(p).lower()))
+    return found
+
+
+def _split_frontmatter(text: str) -> tuple[dict[str, str], str]:
+    meta: dict[str, str] = {}
+    body = text
+    if text.startswith("---"):
+        end = text.find("\n---", 3)
+        if end != -1:
+            for line in text[3:end].splitlines():
+                if ":" not in line:
+                    continue
+                key, value = line.split(":", 1)
+                key = key.strip().lower()
+                if key:
+                    meta[key] = value.strip().strip('"').strip("'")
+            body = text[end + 4:].lstrip("\n")
+    return meta, body
+
+
+def _first_heading(body: str) -> str:
+    for line in body.splitlines():
+        if re.match(r"^#{1,6}\s", line):
+            return re.sub(r"^#{1,6}\s+", "", line).strip()
+        if line.strip():
+            break
+    return ""
+
+
+def _named_area(question: str) -> str:
+    """Area named by the question (folder name or its stem), else ''."""
+    folded = question.casefold()
+    for area in sorted(_areas(), key=len, reverse=True):
+        stems = {area.casefold()}
+        if len(area) > 4:
+            stems.add(area.casefold()[:-1])
+        if any(len(stem) >= 4 and stem in folded for stem in stems):
+            return area
+    return ""
+
+
+def _result_area(matches: list[tuple[str, int, str]]) -> str:
+    """Area with the most results; empty when no result lives in an area."""
+    areas = _areas()
+    conta: dict[str, int] = {}
+    for rel, _number, _text in matches:
+        top = rel.split(os.sep, 1)[0]
+        if top != rel and top in areas:
+            conta[top] = conta.get(top, 0) + 1
+    if not conta:
+        return ""
+    return max(conta, key=lambda nome: conta[nome])
+
+
+def _fallback_area(cached: dict) -> str:
+    """Last area from the state, else the first area, else 'generale' (never '.')."""
+    areas = _areas()
+    last = str(cached.get("area") or "")
+    if last and last in areas:
+        return last
+    return areas[0] if areas else "generale"
+
+
+def _planned_area(question: str, cached: dict) -> str:
+    """Area known before searching: named in the question, else last, else first."""
+    return _named_area(question) or _fallback_area(cached)
+
+
+def _final_area(question: str, cached: dict,
+                matches: list[tuple[str, int, str]]) -> str:
+    return _named_area(question) or _result_area(matches) or _fallback_area(cached)
+
+
+def _area_list() -> str:
+    areas = _areas()
+    return ", ".join(areas) if areas else "-"
+
+
+def _map_lines() -> list[str]:
+    """filename · title — description, from the frontmatter, up to 20 notes."""
+    lines: list[str] = []
+    for path in _note_paths(".", use_areas=True)[:MAP_LIMIT]:
+        meta, body = _split_frontmatter(_read(path))
+        title = meta.get("title") or _first_heading(body) or path.stem
+        entry = f"{path.name} \u00b7 {title}"
+        if meta.get("description"):
+            entry += f" \u2014 {meta['description']}"
+        lines.append(f"- {entry}")
+    return lines
+
+
+def _door_lines(area: str) -> list[str]:
+    lines = [DOOR_HEADER, RULE, f"Aree: {_area_list()}", "Mappa:"]
+    mapped = _map_lines()
+    if mapped:
+        lines.extend(mapped)
+    else:
+        lines.append(f"- (nessuna nota in {BASE})")
+    lines.append(f"Area: {area}. Consultata: {time.strftime('%d/%m %H:%M')}.")
+    return lines
+
+
+# --------------------------------------------------------------------------- #
+# Status: first two sections of MEE_KNOW_STATUS
+# --------------------------------------------------------------------------- #
+
+def _status_sections(text: str) -> list[str]:
+    lines = text.splitlines()
+    start = next((i for i, l in enumerate(lines) if re.match(r"^##\s", l)), None)
+    if start is None:
+        start = next((i for i, l in enumerate(lines) if re.match(r"^#{1,6}\s", l)), None)
+    if start is None:
+        parts = [p.strip() for p in re.split(r"\n\s*\n", text.strip()) if p.strip()]
+        return parts[:2]
+    sections: list[str] = []
+    current: list[str] | None = None
+    for line in lines[start:]:
+        if re.match(r"^#{1,6}\s", line):
+            if current:
+                sections.append("\n".join(current).strip())
+            current = [line]
+        elif current is not None:
+            current.append(line)
+    if current:
+        sections.append("\n".join(current).strip())
+    return [s for s in sections if s][:2]
+
+
+def _status_lines() -> list[str]:
+    """Empty when there is no status: the STATO block is optional."""
+    if not STATUS_FILE.exists():
+        return []
+    sections = _status_sections(_read(STATUS_FILE))
+    if not sections:
+        return []
+    out = ["", STATUS_HEADER, ""]
+    out.append(sections[0])
+    for section in sections[1:]:
+        out.extend(["", section])
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# Grep: pure Python, case-insensitive, no subprocess
+# --------------------------------------------------------------------------- #
+
+def _terms(question: str) -> list[str]:
+    words = re.findall(r"[\w'\u2019-]{3,}", question.lower())
+    out: list[str] = []
+    for word in words:
+        word = word.strip("'-_\u2019")
+        if len(word) < 3 or word.isdigit() or word in STOPWORDS or word in out:
+            continue
+        out.append(word)
+    return out[:12]
+
+
+def _short(line: str) -> str:
+    return re.sub(r"\s+", " ", line).strip()[:LINE_LIMIT]
+
+
+def _scan(terms: list[str], area: str = ".") -> tuple[list[tuple[str, int, str]], int]:
+    """Return (relative path, line number, text) for every matching line."""
+    matches: list[tuple[str, int, str]] = []
+    if not terms:
+        return matches, 0
+    for path in _note_paths(area):
+        text = _read(path)
+        if not text:
+            continue
+        rel = _rel(path)
+        for number, line in enumerate(text.splitlines(), 1):
+            folded = line.casefold()
+            if any(term in folded for term in terms):
+                matches.append((rel, number, _short(line)))
+    return matches, len(matches)
+
+
+def _folder_mtime(files: list[Path]) -> float:
+    """Cache stamp: folder, note folders, notes and the status file."""
+    targets = [BASE, *files, *(p.parent for p in files)]
+    if STATUS_FILE.exists():
+        targets.append(STATUS_FILE)
+    stamps: list[float] = []
+    for target in targets:
+        try:
+            stamps.append(os.stat(target).st_mtime)
+        except OSError:
+            continue
+    return max(stamps) if stamps else 0.0
+
+
+def _results_lines(question: str, terms: list[str],
+                   matches: list[tuple[str, int, str]]) -> list[str]:
+    out = ["", RESULTS_HEADER, ""]
+    if not terms:
+        out.append(f'nessuna parola cercabile nella domanda: "{question}"')
+        return out
+    if not matches:
+        out.append(f'nessun risultato per "{question}" in tutta la memoria ({BASE}).')
+        hint = _state_hint()
+        if hint:
+            out.append(hint)
+        return out
+    by_file: dict[str, list[tuple[int, str]]] = {}
+    order: list[str] = []
+    for rel, number, text in matches:
+        if rel not in by_file:
+            by_file[rel] = []
+            order.append(rel)
+        by_file[rel].append((number, text))
+    shown = order[:MAX_FILES]
+    for rel in shown:
+        for number, text in by_file[rel][:MAX_FILE_LINES]:
+            out.append(f"{rel}:{number}: {text}")
+        extra = len(by_file[rel]) - MAX_FILE_LINES
+        if extra > 0:
+            out.append(f"{rel}: (+{extra} more lines)")
+    if len(order) > MAX_FILES:
+        out.append(f"({len(order)} file con risultati; mostrati i primi {MAX_FILES})")
+    return out
+
+
+def _render(question: str, area: str, terms: list[str],
+            matches: list[tuple[str, int, str]]) -> str:
+    lines = _door_lines(area)
+    lines.extend(_status_lines())
+    lines.extend(_results_lines(question, terms, matches))
+    return "\n".join(lines)
+
+
+def _build_context(question: str, cached: dict) -> tuple[str, str, list[tuple[str, int, str]]]:
+    """Search the whole memory, pick the area from the results, render the block."""
+    terms = _terms(question)
+    matches, _total = _scan(terms)
+    area = _final_area(question, cached, matches)
+    return _render(question, area, terms, matches), area, matches
+
+
+def _stale(cached: dict) -> bool:
+    """A saved block older than MEE_KNOW_MAX_AGE_DAYS is searched again."""
+    if MAX_AGE_DAYS <= 0:
+        return False
+    try:
+        saved = float(cached.get("salvato") or 0)
+    except (TypeError, ValueError):
+        return False
+    return saved <= 0 or (time.time() - saved) > MAX_AGE_DAYS * 86400
+
+
+# --------------------------------------------------------------------------- #
+# State: saved block (dove-siamo.json) and per-session gate
+# --------------------------------------------------------------------------- #
+
+def _cache_file() -> Path:
+    return STATE_DIR / "dove-siamo.json"
+
+
+def _read_cache() -> dict:
+    try:
+        data = json.loads(_cache_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_cache(area: str, mtime: float, block: str) -> str:
+    try:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        payload = {"area": area, "mtime": mtime, "blocco": block, "salvato": time.time()}
+        target = _cache_file()
+        tmp = target.with_name(target.name + ".tmp")
+        tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, target)
+        return ""
+    except OSError as exc:
+        return str(exc)
+
+
+def _state_hint() -> str:
+    if not _cache_file().exists():
+        return ""
+    cached = _read_cache()
+    if not cached.get("blocco"):
+        return ""
+    return f"ultimo blocco salvato: {_cache_file()} (area {cached.get('area', '?')})"
+
+
+def _session_name(args: argparse.Namespace) -> str:
+    raw = getattr(args, "session", None) or os.environ.get("MEE_KNOW_SESSION") or "default"
     return re.sub(r"[^A-Za-z0-9_.-]+", "_", raw)[:120] or "default"
 
 
-def state_path(session: str) -> pathlib.Path:
+def _session_file(session: str) -> Path:
     return STATE_DIR / (session + ".json")
 
 
-def read_state(session: str) -> str:
+def _session_state(session: str) -> str:
     try:
-        return str(json.loads(state_path(session).read_text())["status"])
-    except (OSError, ValueError, KeyError):
+        return str(json.loads(_session_file(session).read_text(encoding="utf-8"))["status"])
+    except (OSError, ValueError, KeyError, TypeError):
         return "pending"
 
 
-def write_state(session: str, status: str) -> None:
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    state_path(session).write_text(json.dumps({"status": status}), encoding="utf-8")
+def _set_session(session: str, status: str) -> str:
+    try:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        _session_file(session).write_text(
+            json.dumps({"status": status}), encoding="utf-8"
+        )
+        return ""
+    except OSError as exc:
+        return str(exc)
 
 
-def cmd_prompt(args: argparse.Namespace) -> int:
-    write_state(session_name(args.session), "pending")
+# --------------------------------------------------------------------------- #
+# Commands
+# --------------------------------------------------------------------------- #
+
+def cmd_context(args: argparse.Namespace) -> int:
+    """Never blocks, always exits 0: an agent must not hang on the knowledge base."""
+    question = " ".join(args.question).strip()
+    mode_json = bool(args.json)
+    area = "generale"
+    mtime = 0.0
+    try:
+        cached = _read_cache()
+        planned = _planned_area(question, cached)
+        files = _note_paths(".", use_areas=True)
+        mtime = _folder_mtime(files)
+        reused = (
+            bool(cached.get("blocco"))
+            and cached.get("area") == planned
+            and cached.get("mtime") == mtime
+            and not _stale(cached)
+        )
+        if reused:
+            block = str(cached["blocco"])
+            if mode_json:
+                print(json.dumps(
+                    {"decisione": "riuso", "area": planned, "blocco": block},
+                    ensure_ascii=False,
+                ))
+            else:
+                print(block)
+            print(f"mee-know: area e cartella invariate, blocco riusato da {_cache_file()}",
+                  file=sys.stderr)
+            return 0
+
+        block, area, matches = _build_context(question, cached)
+        error = _write_cache(area, mtime, block)
+        if error:
+            print(f"mee-know: cannot save state ({error})", file=sys.stderr)
+        if mode_json:
+            print(json.dumps(
+                {"decisione": "ricerca", "area": area, "blocco": block,
+                 "results": [{"path": r, "line": n, "text": t}
+                             for r, n, t in matches]},
+                ensure_ascii=False,
+            ))
+        else:
+            print(block)
+    except Exception as exc:  # noqa: BLE001 - never block an agent
+        print(f"mee-know: cannot build context ({exc})", file=sys.stderr)
+        if mode_json:
+            print(json.dumps({"decisione": "errore", "area": area, "blocco": "",
+                              "error": str(exc)},
+                             ensure_ascii=False))
     return 0
-
-
-def cmd_mark(args: argparse.Namespace) -> int:
-    write_state(session_name(args.session), "ready")
-    return 0
-
-
-def cmd_gate(args: argparse.Namespace) -> int:
-    session = session_name(args.session)
-    if read_state(session) == "ready":
-        return 0
-    tool = args.tool or "this tool"
-    print(
-        "mee-know: the knowledge base has not been searched in this session. "
-        "Run `mee-know search \"two or three words about the task\"` first, "
-        f"then retry {tool}.",
-        file=sys.stderr,
-    )
-    return 2
 
 
 def cmd_search(args: argparse.Namespace) -> int:
@@ -104,84 +498,97 @@ def cmd_search(args: argparse.Namespace) -> int:
     if not query:
         print("mee-know: empty query", file=sys.stderr)
         return 2
-    session = session_name(args.session)
-    try:
-        data = call(
-            "/agentmemory/smart-search",
-            {"query": query, "limit": args.limit, "project": args.project or PROJECT},
-        )
-    except (urllib.error.URLError, OSError) as error:
-        print(f"mee-know: cannot reach {BASE_URL}: {error}", file=sys.stderr)
-        return 2
-    results = data.get("results") or []
-    for item in results:
-        title = item.get("title") or item.get("obsId") or "(untitled)"
-        text = (item.get("content") or item.get("text") or "").strip()
-        print(f"- {title}")
-        if text:
-            print("  " + re.sub(r"\s+", " ", text)[:300])
-    if not results:
-        print("mee-know: no results", file=sys.stderr)
-    write_state(session, "ready")
+    matches, total = _scan(_terms(query), area=".")
+    for rel, number, text in matches[:MAX_SEARCH_LINES]:
+        print(f"{rel}:{number}: {text}")
+    if total == 0:
+        print(f'mee-know: no matches for "{query}"')
+    elif total > MAX_SEARCH_LINES:
+        print(f"... {total - MAX_SEARCH_LINES} more lines not shown "
+              f"(max {MAX_SEARCH_LINES})", file=sys.stderr)
+    error = _set_session(_session_name(args), "ready")
+    if error:
+        print(f"mee-know: cannot save session state ({error})", file=sys.stderr)
     return 0
 
 
-def chunks(text: str, base: str):
-    if len(text) <= CHUNK:
-        return [(base, text)]
-    total = (len(text) + CHUNK - 1) // CHUNK
-    return [
-        (f"{base} (part {i + 1}/{total})", text[i * CHUNK:(i + 1) * CHUNK])
-        for i in range(total)
-    ]
+def cmd_gate(args: argparse.Namespace) -> int:
+    session = _session_name(args)
+    if _session_state(session) == "ready":
+        return 0
+    tool = f" {args.tool}" if args.tool else ""
+    print(
+        "mee-know: knowledge base not searched in this session. "
+        'Run `mee-know search "two or three words about the task"` first, '
+        f"then retry{tool}. State: {_session_file(session)}",
+        file=sys.stderr,
+    )
+    return 2
 
 
-def cmd_index(args: argparse.Namespace) -> int:
-    root = pathlib.Path(args.path).expanduser().resolve()
-    if not root.exists():
-        print(f"mee-know: no such path: {root}", file=sys.stderr)
-        return 2
-    files = [root] if root.is_file() else sorted(root.rglob("*.md"))
-    sent = 0
-    for path in files:
-        if any(part in {".git", "node_modules", "__pycache__"} for part in path.parts):
-            continue
-        try:
-            text = path.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        relative = path.name if root.is_file() else str(path.relative_to(root))
-        for label, part in chunks(text, "FILE " + relative):
-            try:
-                call(
-                    "/agentmemory/remember",
-                    {
-                        "content": label + "\n" + part,
-                        "concepts": ["mee-know"],
-                        "project": args.project or PROJECT,
-                    },
-                )
-                sent += 1
-            except (urllib.error.URLError, OSError) as error:
-                print(f"mee-know: {relative}: {error}", file=sys.stderr)
-                return 2
-    print(f"indexed {sent} chunks from {len(files)} files")
+def cmd_prompt(args: argparse.Namespace) -> int:
+    error = _set_session(_session_name(args), "pending")
+    if error:
+        print(f"mee-know: cannot save session state ({error})", file=sys.stderr)
+    return 0
+
+
+def cmd_mark(args: argparse.Namespace) -> int:
+    error = _set_session(_session_name(args), "ready")
+    if error:
+        print(f"mee-know: cannot save session state ({error})", file=sys.stderr)
     return 0
 
 
 def cmd_status(args: argparse.Namespace) -> int:
-    try:
-        with urllib.request.urlopen(BASE_URL + "/agentmemory/livez", timeout=10) as response:
-            print("ok" if response.status == 200 else f"http {response.status}")
-            return 0 if response.status == 200 else 1
-    except (urllib.error.URLError, OSError) as error:
-        print(f"down: {error}")
-        return 1
+    session = _session_name(args)
+    state = _session_state(session)
+    notes = _note_paths(".", use_areas=True)
+    cached = _read_cache()
+    memory = (f"{BASE} - {len(notes)} notes" if BASE.exists()
+              else f"{BASE} - missing")
+    status = (f"{STATUS_FILE} - present" if STATUS_FILE.exists()
+              else f"{STATUS_FILE} - optional, missing")
+    print(f"mee-know {VERSION} (backend {BACKEND})")
+    print(f"memory:  {memory}")
+    print(f"areas:   {_area_list()}")
+    print(f"status:  {status}")
+    print(f"state:   {STATE_DIR}")
+    print(f"session {session}: "
+          + ("searched (gate open)" if state == "ready" else "not searched (gate closed)"))
+    if cached:
+        print(f"last block: area {cached.get('area', '?')} - "
+              f"mtime {cached.get('mtime', '?')} - {_cache_file()}")
+    else:
+        print(f"last block: none ({_cache_file()})")
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="mee-know", description=__doc__)
+    parser = argparse.ArgumentParser(
+        prog="mee-know",
+        description="Proactive, grep-only knowledge base for coding agents.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     sub = parser.add_subparsers(dest="command", required=True)
+
+    ctx = sub.add_parser(
+        "context",
+        help="print entry door + first 2 status sections + grep hits (never blocks)",
+    )
+    ctx.add_argument("question", nargs="+")
+    ctx.add_argument("--json", action="store_true", help="print one JSON object")
+    ctx.set_defaults(func=cmd_context)
+
+    search = sub.add_parser("search", help="grep the notes (max 20 lines) and unlock the gate")
+    search.add_argument("query", nargs="+")
+    search.add_argument("--session", default=None)
+    search.set_defaults(func=cmd_search)
+
+    gate = sub.add_parser("gate", help="exit 2 until the session has searched")
+    gate.add_argument("--session", default=None)
+    gate.add_argument("--tool", default=None)
+    gate.set_defaults(func=cmd_gate)
 
     prompt = sub.add_parser("prompt", help="reset the gate for a new user message")
     prompt.add_argument("--session", default=None)
@@ -191,24 +598,8 @@ def build_parser() -> argparse.ArgumentParser:
     mark.add_argument("--session", default=None)
     mark.set_defaults(func=cmd_mark)
 
-    gate = sub.add_parser("gate", help="exit 2 until the session has searched")
-    gate.add_argument("--session", default=None)
-    gate.add_argument("--tool", default=None)
-    gate.set_defaults(func=cmd_gate)
-
-    search = sub.add_parser("search", help="search the local knowledge base")
-    search.add_argument("query", nargs="+")
-    search.add_argument("--session", default=None)
-    search.add_argument("--limit", type=int, default=8)
-    search.add_argument("--project", default=None)
-    search.set_defaults(func=cmd_search)
-
-    index = sub.add_parser("index", help="index markdown files")
-    index.add_argument("path")
-    index.add_argument("--project", default=None)
-    index.set_defaults(func=cmd_index)
-
-    status = sub.add_parser("status", help="check the Agent Memory service")
+    status = sub.add_parser("status", help="print memory, status file and gate state")
+    status.add_argument("--session", default=None)
     status.set_defaults(func=cmd_status)
     return parser
 
@@ -217,8 +608,8 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return int(args.func(args))
-    except KeyboardInterrupt:
-        return 130
+    except BrokenPipeError:
+        return 0
 
 
 if __name__ == "__main__":
