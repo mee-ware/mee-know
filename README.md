@@ -32,6 +32,18 @@ versionano con git, e la ricerca e' locale. Se un giorno il magazzino cresce
 troppo per grep, si aggiunge un indice dietro (Agent Memory con Qwen in locale,
 oppure un Postgres gratuito come Supabase, 500 MB) senza toccare le note.
 
+## Cos'e' (e cosa non e')
+
+E' un RAG, nel senso stretto: recupera le note e le mette nel contesto prima
+che il modello risponda. Non e' un database, non e' un modello, non e' un'app
+di note.
+
+- **Recupero:** grep sulle note (parole, non concetti), piu' la porta e lo
+  stato. Niente vettori nella v0.2; l'indice semantico e' la strada dopo.
+- **Aumento:** il blocco entra nel contesto del modello; il modello genera.
+- **Just in time:** il blocco si costruisce alla domanda, non si precarica.
+- **Git:** le note sono file markdown versionati; la storia e' nel repo.
+
 ## Come funziona
 
 ```
