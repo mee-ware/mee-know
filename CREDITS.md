@@ -27,6 +27,15 @@ ognuno di loro mette a disposizione.
 - **DeepSeek Harness (DSH):** plugin con l'evento `llm/stream`, in
   `hooks/dsh/`.
 
+## Ispirazione (idee, non codice)
+
+- **Company Brain Starter Kit** di Dileep (kvsdileep), licenza MIT:
+  https://github.com/kvsdileep/company-brain-starter-kit
+  Ispirazione per la porta d'ingresso, il log di stato, la regola "fonte e
+  data" e "riscrivi, non accodare". Nessun file e' stato copiato: mee-know ha
+  un motore diverso (grep locale, iniezione prima della risposta, riuso per
+  area).
+
 ## Quello che non serve piu'
 
 La v0.1 indicizzava le note in un servizio esterno e cercava per similarita'.

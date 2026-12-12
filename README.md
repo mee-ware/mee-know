@@ -181,7 +181,9 @@ mee-know context "come si comporta il widget quando non c'e' posto"
 
 Nessuna dipendenza di terze parti nella v0.2: solo la libreria standard di
 Python. La lista completa, comprese le cose che la v0.1 usava e la v0.2 non
-usa piu', sta in [CREDITS.md](CREDITS.md).
+usa piu', sta in [CREDITS.md](CREDITS.md). L'idea della porta d'ingresso e del
+log di stato viene dal Company Brain Starter Kit di Dileep (MIT); il codice e
+il motore sono nostri.
 
 ## Licenza
 
