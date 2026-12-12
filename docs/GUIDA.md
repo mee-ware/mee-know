@@ -125,7 +125,7 @@ modello LLM e' opzionale: la ricerca funziona anche senza.
 La ricerca non ha bisogno di un LLM. Se vuoi che sia un modello locale a leggere
 il blocco e rispondere, va benissimo: nel nostro caso e' MIMO servito da MTPLX,
 tutto sul Mac. Un modello piccolo e multimodale (testo + immagini) puo' leggere
-anche gli screenshot delle note; il candidato che stiamo provando e' Bonsai, ma
+anche gli screenshot delle note; il candidato da provare e' Bonsai, ma
 va misurato prima di dirlo in giro.
 
 Vantaggi: niente API, niente abbonamento, niente dati che escono. Il costo e'
