@@ -8,7 +8,10 @@ mappa delle note), lo stato del lavoro, e i pezzi di memoria che c'entrano con
 la domanda. Se l'area e la cartella non sono cambiate, riusa lo stesso blocco e
 non rifa' la ricerca.
 
-Una CLI, quattro ganci, nessuna dipendenza oltre Python 3.10.
+Una CLI, quattro ganci, nessuna dipendenza oltre Python 3.10. Lo stesso blocco
+va a Claude Code, Codex, OpenCode e DSH: la memoria e' una, i modelli sono
+tanti. `context` lo costruisce al momento, just in time, e lo riusa finche'
+niente cambia: niente precaricamento, niente token sprecati.
 
 ## Il problema
 
@@ -16,9 +19,18 @@ Aggiungere una regola a `CLAUDE.md` o `AGENTS.md` non e' memoria: e' un
 suggerimento che il modello puo' leggere, annuire e ignorare. La paghi in
 token, litighi con il modello, e lo stesso errore torna la settimana dopo.
 
-Il problema non e' il prompt. E' che le note del progetto non arrivano mai
-davanti al modello nel momento in cui decide. mee-know gliele mette davanti
-senza chiedere all'agente di ricordarsele.
+Il problema vero e' un altro: il magazzino e' pieno, ma il modello non lo apre.
+Riscrive la ruota, paga i token, e il modello dopo riparte da zero. mee-know e'
+nato cosi': mettere il magazzino davanti al modello nel momento in cui decide,
+una volta, uguale per tutti.
+
+## Niente Notion
+
+Le note sono file markdown in una cartella. Niente Notion, niente account,
+niente SaaS, niente pagine da tenere allineate: si leggono con un editor, si
+versionano con git, e la ricerca e' locale. Se un giorno il magazzino cresce
+troppo per grep, si aggiunge un indice dietro (Agent Memory con Qwen in locale,
+oppure un Postgres gratuito come Supabase, 500 MB) senza toccare le note.
 
 ## Come funziona
 
@@ -166,8 +178,10 @@ mee-know context "come si comporta il widget quando non c'e' posto"
   note hanno `aliases`: se la nota non si trova, quasi sempre e' colpa di un
   alias mancante.
 - **Niente vettori in questa versione.** Non c'e' ricerca semantica, non c'e'
-  indice da costruire. Il backend `agentmemory` esiste come idea, ma e' fuori
-  dalla v0.2, quindi non e' documentato qui come se funzionasse.
+  indice da costruire. E' una scelta: grep non sbaglia e non chiama nessuno.
+  Quando il magazzino cresce, il passo e' un indice dietro (Agent Memory con
+  Qwen in locale, oppure un Postgres gratuito come Supabase) senza toccare le
+  note.
 - **Niente rete.** Non chiama servizi, non manda telemetria, non manda niente
   da nessuna parte.
 - **Il gate e' una cortesia, non una sicurezza.** Un agente che non usa il
