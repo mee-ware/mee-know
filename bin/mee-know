@@ -279,6 +279,17 @@ def _terms(question: str) -> list[str]:
     return out[:12]
 
 
+def _similar(terms: list[str], cached) -> bool:
+    """True when the new question is close enough to the cached one."""
+    if not isinstance(cached, list) or not terms or not cached:
+        return False
+    a = set(terms)
+    b = {str(t) for t in cached}
+    if not a or not b:
+        return False
+    return len(a & b) / len(a | b) >= 0.2
+
+
 def _short(line: str) -> str:
     return re.sub(r"\s+", " ", line).strip()[:LINE_LIMIT]
 
@@ -388,10 +399,11 @@ def _read_cache() -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def _write_cache(area: str, mtime: float, block: str) -> str:
+def _write_cache(area: str, mtime: float, block: str, terms: list[str] | None = None) -> str:
     try:
         STATE_DIR.mkdir(parents=True, exist_ok=True)
-        payload = {"area": area, "mtime": mtime, "blocco": block, "salvato": time.time()}
+        payload = {"area": area, "mtime": mtime, "blocco": block,
+                   "terms": list(terms or []), "salvato": time.time()}
         target = _cache_file()
         tmp = target.with_name(target.name + ".tmp")
         tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
@@ -449,6 +461,7 @@ def cmd_context(args: argparse.Namespace) -> int:
     mtime = 0.0
     try:
         cached = _read_cache()
+        terms = _terms(question)
         planned = _planned_area(question, cached)
         files = _note_paths(".", use_areas=True)
         mtime = _folder_mtime(files)
@@ -457,9 +470,11 @@ def cmd_context(args: argparse.Namespace) -> int:
             and cached.get("area") == planned
             and cached.get("mtime") == mtime
             and not _stale(cached)
+            and _similar(terms, cached.get("terms"))
         )
         if reused:
             block = str(cached["blocco"])
+            _set_session(_session_name(args), "ready")
             if mode_json:
                 print(json.dumps(
                     {"decisione": "riuso", "area": planned, "blocco": block},
@@ -472,7 +487,8 @@ def cmd_context(args: argparse.Namespace) -> int:
             return 0
 
         block, area, matches = _build_context(question, cached)
-        error = _write_cache(area, mtime, block)
+        error = _write_cache(area, mtime, block, terms)
+        _set_session(_session_name(args), "ready")
         if error:
             print(f"mee-know: cannot save state ({error})", file=sys.stderr)
         if mode_json:

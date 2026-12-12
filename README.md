@@ -76,23 +76,24 @@ Quattro cose da sapere:
    Non c'e' niente da tenere aggiornato a mano.
 2. **La ricerca e' grep.** Parole, non concetti. Niente LLM, niente vettori,
    niente rete: stesso input, stesso output, e si legge cosa ha trovato.
-3. **Il riuso.** `context` salva `{area, mtime, blocco}` in
-   `MEE_KNOW_STATE/dove-siamo.json`. Alla domanda dopo, se l'area e la data di
-   modifica della cartella sono le stesse, restituisce subito il blocco di
-   prima e lo dice su stderr. La seconda domanda sulla stessa area costa quasi
-   niente. Se tocchi una nota la data cambia e la ricerca si rifa', e lo stesso
+3. **Il riuso.** `context` salva `{area, mtime, blocco, terms}` in
+   `MEE_KNOW_STATE/dove-siamo.json`. Alla domanda dopo riusa il blocco se
+   l'area, la data di modifica della cartella e le parole della domanda sono
+   abbastanza vicine; se la domanda cambia, ricerica. Quando riusa lo dice su
+   stderr. Se tocchi una nota la data cambia e la ricerca si rifa', e lo stesso
    succede se il blocco salvato ha piu' di `MEE_KNOW_MAX_AGE_DAYS` giorni.
 4. **Il gate e' opzionale.** Con `mee-know gate` un gancio puo' bloccare le
    modifiche finche' l'agente non ha cercato. Il default non blocca: la porta
-   in contesto basta. `context` esce sempre 0, anche su cartella vuota.
+   in contesto basta. `context` esegue la ricerca e segna la sessione come
+   cercata; esce sempre 0, anche su cartella vuota.
 
 ## Installazione
 
-Requisiti: Python 3.10 o superiore. Nient'altro, nessun pacchetto, nessun
-servizio da avviare.
+Requisiti: Python 3.10 o superiore per la CLI; nessun pacchetto da installare.
+I ganci JS (OpenCode, DSH) girano nel Node dell'agente.
 
 ```bash
-git clone https://github.com/your-org/mee-know.git
+git clone https://github.com/spectroledge/mee-know.git
 cd mee-know
 chmod +x bin/mee-know
 export PATH="$PWD/bin:$PATH"

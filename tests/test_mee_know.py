@@ -182,6 +182,19 @@ class MeeKnowTest(unittest.TestCase):
         self.assertEqual(plain2.returncode, 0, self.both(plain2))
         self.assertEqual(plain2.stdout, plain1.stdout, "il blocco riusato deve essere identico")
 
+    # -- 2b. domanda diversa, stessa area: cerca di nuovo --------------
+
+    def test_02b_different_question_searches_again(self) -> None:
+        first = self.context("caparra prenotazione", "--json")
+        self.assertEqual(first.returncode, 0, self.both(first))
+        self.assertEqual(json.loads(first.stdout)["decisione"], "ricerca")
+        second = self.context("colori contrasto pannello", "--json")
+        self.assertEqual(second.returncode, 0, self.both(second))
+        self.assertEqual(
+            json.loads(second.stdout)["decisione"], "ricerca",
+            "domanda diversa nella stessa area: non deve riusare il blocco",
+        )
+
     # -- 3. tocco di una nota: cerca di nuovo --------------------------
 
     def test_03_touching_a_note_triggers_search(self) -> None:
