@@ -56,3 +56,14 @@ export const MeeKnowContext = async () => ({
     }
   },
 });
+
+// OpenCode 2.3.2 (quella dentro OpenMausBot) vuole un default export con id e
+// setup/effect; le versioni precedenti leggevano un export nominato che
+// restituisce gli handlers. Teniamo tutte e due le forme: chi carica l'una
+// ignora l'altra, e nessuna delle due fa fallire il caricamento.
+export default {
+  id: "mee-know",
+  async setup() {
+    return MeeKnowContext();
+  },
+};
