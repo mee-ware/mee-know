@@ -1,5 +1,22 @@
 # mee-know
 
+## The system
+
+mee-know is a system, not a library. It keeps your markdown notes on disk, searches them with grep in 1.0, no network and no key, and serves the matching text to the agents you already run. Hooks inside each agent inject a short block into context before the model answers.
+
+```
+local markdown notes
+        |
+        v
+index that searches          (keyword today, local embeddings in 1.1)
+        |
+        v
+hooks inside Claude Code, Codex, OpenCode, DeepSeek Harness
+        |
+        v
+short block injected into context before the model responds
+```
+
 <img src="assets/mee-know-icon.png" width="96" alt="mee-know">
 
 **Una knowledge base che si mette davanti al modello, non dietro.**
