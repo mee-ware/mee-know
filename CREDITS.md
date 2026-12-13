@@ -6,6 +6,15 @@ cio' che non serve piu'.
 
 ## Quello che serve
 
+### Agent Memory (rohitg00/agentmemory)
+
+- **Progetto:** https://github.com/rohitg00/agentmemory (Apache-2.0)
+- **Usato per:** l'indice e la ricerca della base: `~/bin/kb` interroga
+  `http://localhost:3111/agentmemory/smart-search`, e `~/bin/kb-context` legge
+  `~/.agentmemory/caricati-memorie.json`. mee-know chiama questa CLI, non
+  importa il loro codice, ma senza Agent Memory la ricerca non risponde.
+  Grazie: e' il motore che tiene il magazzino grande cercabile in locale.
+
 ### Python
 
 - **Progetto:** Python
@@ -45,10 +54,9 @@ La v0.1 indicizzava le note in un servizio esterno e cercava per similarita'.
 La v0.2 usa `grep` e non chiama niente. Quindi, in questa versione, mee-know
 **non usa**:
 
-- **Agent Memory** (https://github.com/rohitg00/agentmemory, Apache-2.0):
-  servizio esterno di memoria con ricerca semantica. Era il backend della
-  v0.1. Resta un backend possibile per il futuro (`MEE_KNOW_BACKEND`), ma non
-  e' in questa versione e non e' richiesto per installarla.
+- **Agent Memory** non e' piu' un backend interno: resta pero' il servizio che
+  la CLI `~/bin/kb` interroga, quindi il credito e' nella sezione "Quello che
+  serve" qui sopra, non qui.
 - **Qwen3-Embedding-0.6B** (Qwen, Apache-2.0,
   https://huggingface.co/Qwen/Qwen3-Embedding-0.6B): modello di embedding
   suggerito dalla v0.1. La v0.2 non usa embedding.
