@@ -15,6 +15,20 @@ va a Claude Code, Codex, OpenCode e DSH: la memoria e' una, i modelli sono
 tanti. `context` lo costruisce al momento, just in time, e lo riusa finche'
 niente cambia: niente precaricamento, niente token sprecati.
 
+## Installa in un comando
+
+```bash
+git clone https://github.com/mee-ware/mee-know && cd mee-know
+./installa.sh --dry-run     # vedi cosa tocca
+./installa.sh --prova       # installa e verifica sulle note di esempio
+```
+
+Installa il comando in `~/bin` (o `~/.local/bin`) e, se trova le loro cartelle,
+i ganci di Claude Code, Codex, OpenCode e DSH. Non sovrascrive niente senza una
+`.bak`, non cancella niente, e ogni gancio e' opzionale. Poi punta le note con
+`MEE_KNOW_DIR` e lo stato con `MEE_KNOW_STATUS`.
+
+
 ## Il problema
 
 Aggiungere una regola a `CLAUDE.md` o `AGENTS.md` non e' memoria: e' un
