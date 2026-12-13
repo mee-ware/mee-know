@@ -1,5 +1,7 @@
 # mee-know
 
+<img src="assets/mee-know-icon.png" width="96" alt="mee-know">
+
 **Una knowledge base che si mette davanti al modello, non dietro.**
 
 mee-know legge una cartella di note markdown e, prima che il modello risponda,
