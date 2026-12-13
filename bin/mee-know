@@ -26,7 +26,7 @@ import sys
 import time
 from pathlib import Path
 
-VERSION = "0.2"
+VERSION = "1.0"
 
 MAP_LIMIT = 20          # door: at most this many notes in the map
 MAX_FILES = 6           # context: at most this many files in the results

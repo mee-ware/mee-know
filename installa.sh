@@ -66,7 +66,10 @@ if [ "$SOLO_CLI" = 0 ]; then
   if [ -d "$HOME/.config/opencode" ]; then
     nota "OpenCode: plugin in ~/.config/opencode/plugin"
     scrivi "mkdir -p \"$HOME/.config/opencode/plugin\""
-    scrivi "cp \"$QUI/hooks/opencode/\"*.js \"$HOME/.config/opencode/plugin/\""
+    scrivi "cp \"$QUI/hooks/opencode/v1/\"*.js \"$HOME/.config/opencode/plugin/\""
+    nota "OpenCode V2: plugin come cartella in ~/.config/opencode/plugins/mee-know"
+    scrivi "mkdir -p \"$HOME/.config/opencode/plugins/mee-know\""
+    scrivi "cp \"$QUI/hooks/opencode/v2/index.js\" \"$HOME/.config/opencode/plugins/mee-know/index.js\""
   fi
   if [ -d "$HOME/.dsh" ]; then
     nota "DSH: plugin in ~/.dsh/plugins/mee-know (poi va registrato nel profilo)"
