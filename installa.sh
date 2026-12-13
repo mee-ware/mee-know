@@ -11,18 +11,23 @@
 set -u
 
 QUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+NOTE=""
+STATO_FILE=""
 CLI="$QUI/bin/mee-know"
 DRY=0
 SOLO_CLI=0
 PROVA=0
-for a in "$@"; do
-  case "$a" in
+while [ $# -gt 0 ]; do
+  case "$1" in
     --dry-run) DRY=1 ;;
     --solo-cli) SOLO_CLI=1 ;;
     --prova) PROVA=1 ;;
+    --note) NOTE="${2:-}"; shift ;;
+    --stato) STATO_FILE="${2:-}"; shift ;;
     -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
-    *) echo "opzione sconosciuta: $a" >&2; exit 2 ;;
+    *) echo "opzione sconosciuta: $1" >&2; exit 2 ;;
   esac
+  shift
 done
 
 scrivi() { [ "$DRY" = 1 ] && echo "  [prova] $*" || eval "$*"; }
@@ -68,6 +73,18 @@ if [ "$SOLO_CLI" = 0 ]; then
     scrivi "mkdir -p \"$HOME/.dsh/plugins/mee-know\""
     scrivi "cp \"$QUI/hooks/dsh/\"* \"$HOME/.dsh/plugins/mee-know/\""
     nota "  registra nel profilo: - insert: [{id: mee-know, name: $HOME/.dsh/plugins/mee-know/index.js}]"
+  fi
+fi
+
+# 2b. configurazione, cosi' i ganci la leggono anche senza ambiente
+if [ -n "$NOTE" ]; then
+  CONF="$HOME/.config/mee-know"
+  nota "configurazione -> $CONF/env (note: $NOTE)"
+  scrivi "mkdir -p \"$CONF\""
+  if [ "$DRY" = 1 ]; then
+    echo "  [prova] scriverebbe MEE_KNOW_DIR=$NOTE in $CONF/env"
+  else
+    { echo "# scritto da installa.sh"; echo "MEE_KNOW_DIR=$NOTE"; [ -n "$STATO_FILE" ] && echo "MEE_KNOW_STATUS=$STATO_FILE"; } > "$CONF/env"
   fi
 fi
 

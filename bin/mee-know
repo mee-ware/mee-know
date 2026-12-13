@@ -55,6 +55,28 @@ def _env(name: str, default: str = "") -> str:
     return value if value else default
 
 
+def _carica_config() -> None:
+    """Legge ~/.config/mee-know/env (KEY=VALUE) e riempie solo le variabili non
+    gia' impostate: cosi' il comando funziona anche quando l'agente che lo
+    lancia non eredita l'ambiente (ganci lanciati da un'app gia' avviata)."""
+    percorso = Path(os.environ.get("MEE_KNOW_ENV_FILE") or (Path.home() / ".config" / "mee-know" / "env")).expanduser()
+    try:
+        righe = percorso.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    for riga in righe:
+        riga = riga.strip()
+        if not riga or riga.startswith("#") or "=" not in riga:
+            continue
+        chiave, valore = riga.split("=", 1)
+        chiave = chiave.strip()
+        valore = valore.strip().strip('"').strip("'")
+        if chiave.startswith("MEE_KNOW_") and not os.environ.get(chiave):
+            os.environ[chiave] = valore
+
+
+_carica_config()
+
 BASE = Path(_env("MEE_KNOW_DIR", "./memory")).expanduser()
 STATUS_FILE = Path(_env("MEE_KNOW_STATUS", "./STATUS.md")).expanduser()
 STATE_DIR = Path(
