@@ -59,17 +59,20 @@ that service is off, it falls back to grep. The notes never change either way.
 ## The problem: tokens and time
 
 Adding a rule to `CLAUDE.md` or `AGENTS.md` is not memory: it is a suggestion
-the model can read, nod at, and ignore. You pay for it in tokens, you argue
+the model can read, acknowledge, and ignore. You pay for it in tokens, you argue
 with the model, the clock runs, and the same mistake comes back next week.
 
-The real problem is different: the warehouse is full, but the model never opens
-it. It rewrites the wheel, burns tokens, and the next model starts from zero
+The real problem is different: the warehouse is full, but the model never looks inside
+it. It reinvents the wheel, burns tokens, and the next model starts from zero
 again. mee-know was built to put the warehouse in front of the model at the
-moment it decides — once, the same for every model.
+moment it decides — once, the same for every model. It is not a tool the
+model calls: it is a hook that acts before the model decides to search.
 
-Measured on this warehouse (183 notes, 14/12/2026): the whole base is about
+Measured on this warehouse (185 notes, 14/12/2026): the whole base is about
 124,000 tokens; one question gets a block of about 1,600 tokens, 1.3% of it,
-in under 0.2 seconds. Run `scripts/misura.py` to measure yours.
+in under 0.2 seconds. Fifty messages a day: the whole note map would cost
+about 430,000 tokens, the block about 80,000. Run `scripts/misura.py` to
+measure yours.
 
 Accuracy, 8 known questions on this warehouse (14/12/2026): the note the
 question is about lands first with **word search 1 of 8**, with **local Qwen
@@ -78,7 +81,9 @@ embeddings plus the notes' own aliases 8 of 8** (14/12/2026). Run `scripts/misur
 
 ## Benchmark
 
-Same model (DeepSeek), same 8 known questions, same 183 notes, 14/12/2026:
+Same model (DeepSeek), same 8 known questions, same 185 notes, 14/12/2026.
+The 2,268 tokens include the instruction around the block; the block alone is
+about 1,600.
 
 | | tokens per prompt | right answers | retrieval | model time |
 | --- | --- | --- | --- | --- |
@@ -100,7 +105,7 @@ mee-know runs locally on macOS, Windows and Linux with zero cloud lock-in.
 - **Optional Embeddings:** supports local Qwen3 embeddings via MTPLX, without
   external API calls.
 
-### Model Prerequisites - Mandatory Dependency
+### Model Prerequisites - Mandatory for semantic search
 
 Full semantic search requires a local Qwen3 embedding model. You must download
 the Qwen3 model and link it in your config
@@ -270,13 +275,13 @@ before you trust it — is in [docs/TUTORIAL.md](docs/TUTORIAL.md).
 
 ## Honest limits
 
-- **No LLM.** mee-know does not understand the question: it cuts words and
-  searches for them. A question with the wrong words does not find the right
-  note. That is why notes have `aliases`.
-- **No vectors in this version.** No semantic search, no index to build. A
-  choice: grep never hallucinates and never calls anyone. When the warehouse
-  grows, the next step is an index behind it (Agent Memory with local Qwen, or
-  a free Postgres) without touching the notes.
+- **No LLM in the default search.** Word search cuts the question into words:
+  a question with the wrong words does not find the right note. That is why
+  notes have `aliases`, and why the local Qwen index exists.
+- **No vectors by default.** Word search needs no index to build, never
+  hallucinates and calls no one. Semantic search is optional: Agent Memory
+  with local Qwen3 embeddings (`MEE_KNOW_BACKEND=agentmemory`), and it falls
+  back to words when the service is off.
 - **Reuse is keyed on area + folder mtime + question similarity.** A question
   very close to the previous one can get the previous results; touch a note or
   change the words and it searches again.

@@ -50,7 +50,7 @@ multimodal model (text + images) can also read screenshots.
 
 ## Where it comes from
 
-It is not mine: it is read and tested.
+It is not my invention: it is read and tested.
 
 - **OKF**, Google Cloud, June 2026: knowledge in markdown, separate from RAG.
 - **Company Brain Starter Kit** by Dileep (MIT): the entry door, the status log,
