@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Quanto costa una domanda: blocco iniettato contro base intera, in token e in tempo.
+"""What one question costs: injected block versus the whole base, in tokens and time.
 
-Uso: python3 scripts/misura.py ["domanda"]
-Legge la cartella note da MEE_KNOW_DIR (o da ~/.config/mee-know/env).
+Usage: python3 scripts/misura.py ["question"]
+Reads the notes folder from MEE_KNOW_DIR (or ~/.config/mee-know/env).
 """
 import os, subprocess, sys, time
 from pathlib import Path
 
 CLI = Path(__file__).resolve().parent.parent / "bin" / "mee-know"
-Q = sys.argv[1] if len(sys.argv) > 1 else "come rendo universale l'importatore wordpress"
+Q = sys.argv[1] if len(sys.argv) > 1 else "how do I make the importer universal?"
 
 def env_dir() -> Path:
     d = os.environ.get("MEE_KNOW_DIR", "").strip()
@@ -32,8 +32,8 @@ for p in env_dir().rglob("*.md"):
     except OSError:
         pass
 blocco = len(out)
-print(f"domanda: {Q}")
-print(f"note nella base: {n}")
-print(f"blocco iniettato: {blocco} caratteri (~{blocco//4} token)")
-print(f"base intera:      {base} caratteri (~{base//4} token)")
-print(f"quota: {100*blocco/max(base,1):.1f}% della base, tempo {ms} ms")
+print(f"question: {Q}")
+print(f"notes in the base: {n}")
+print(f"injected block: {blocco} characters (~{blocco//4} tokens)")
+print(f"whole base:      {base} characters (~{base//4} tokens)")
+print(f"share: {100*blocco/max(base,1):.1f}% of the base, time {ms} ms")

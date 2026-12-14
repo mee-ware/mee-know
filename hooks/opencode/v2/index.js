@@ -1,12 +1,12 @@
-// mee-know per OpenCode V2 (2.3.x, quella dentro OpenMausBot).
+// mee-know for OpenCode V2 (2.3.x, the one inside OpenMausBot).
 //
-// V2 legge solo il default export con id e setup, e i ganci si registrano
-// dentro setup. Per mettere la knowledge base davanti al modello si usa
-// l'hook `prompt`, che gira prima che il messaggio entri, e si aggiunge un
-// messaggio sintetico: V2 non ha piu' parti sintetiche dentro il prompt.
+// V2 reads only the default export with an id and a setup function, and hooks
+// are registered inside setup. To put the knowledge base in front of the model
+// it uses the `prompt` hook, which runs before the message enters, and adds a
+// synthetic message: V2 no longer has synthetic parts inside the prompt.
 //
-// Install: copia questa cartella in <config>/plugins/mee-know/ (V2 legge le
-// cartelle, non i file singoli). Non lancia niente se il comando manca.
+// Install: copy this folder to <config>/plugins/mee-know/ (V2 reads folders,
+// not single files). It does nothing when the command is missing.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -50,7 +50,7 @@ export default {
             resume: false,
           });
         } catch {
-          // un gancio non deve mai far cadere il turno
+          // a hook must never take the turn down with it
         }
       });
     } catch {

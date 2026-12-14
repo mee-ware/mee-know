@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Quante domande note trovano la loro nota, con grep e con Qwen.
+"""How many known questions find their note, with grep and with Qwen.
 
-Uso: python3 scripts/misura-precisione.py [file.tsv]
-Il file ha una riga per prova: domanda<TAB>nome-della-nota-attesa
-(default: ~/.config/mee-know/prove.tsv). Stampa il primo file trovato per
-ciascun backend e il conto dei centri al primo posto.
+Usage: python3 scripts/misura-precisione.py [file.tsv]
+One line per test: question<TAB>expected-note-name
+(default: ~/.config/mee-know/prove.tsv). Prints the first file found per
+backend and the count of first-place hits.
 """
 import os, subprocess, sys
 from pathlib import Path
@@ -29,11 +29,11 @@ for riga in FILE.read_text(encoding="utf-8").splitlines():
 
 esiti = {"grep": 0, "agentmemory": 0}
 for domanda, attesa in prove:
-    riga = [f'"{domanda}"', f'attesa={attesa}']
+    riga = [f'"{domanda}"', f'expected={attesa}']
     for backend in esiti:
         trovata = prima_nota(domanda, backend)
         ok = trovata == attesa
         esiti[backend] += int(ok)
         riga.append(f'{backend}={"OK" if ok else trovata or "-"}')
     print(" | ".join(riga))
-print(f"ESITO grep={esiti['grep']}/{len(prove)} agentmemory={esiti['agentmemory']}/{len(prove)}")
+print(f"RESULT grep={esiti['grep']}/{len(prove)} agentmemory={esiti['agentmemory']}/{len(prove)}")

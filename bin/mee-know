@@ -444,7 +444,7 @@ def _find(question: str) -> list[tuple[str, int, str]]:
         if matches:
             return matches
     matches, _ = _scan(terms)
-    # piu' parole diverse della domanda in un file, piu' quel file va in cima
+    # more distinct question words in a file, higher that file ranks
     conta: dict[str, int] = {}
     for rel, _n, _t in matches:
         conta[rel] = conta.get(rel, 0) + 1

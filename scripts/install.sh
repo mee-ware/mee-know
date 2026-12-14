@@ -13,7 +13,7 @@ set -u
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 today="$(date +%Y%m%d)"
-home="${HOME:?install.sh: HOME non impostata}"
+home="${HOME:?install.sh: HOME not set}"
 
 # The four hook folders, relative to the repository root.
 hook_dirs="hooks/claude-code hooks/codex hooks/opencode hooks/dsh"

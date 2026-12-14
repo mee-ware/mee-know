@@ -1,122 +1,128 @@
-# REVIEW — audit di pubblicazione (task-6)
+# REVIEW - publication audit (task-6)
 
-Revisore: `revisore`. Data: 12/12/2026, ore 18:40. Repo: `mee-know` (v0.2).
-Nota: durante l'audit i file sono stati modificati da altri agenti (README 18:37,
-`bin/mee-know` 18:35, CONTRACT/hooks 18:33). Questo report vale per lo stato
-osservato alle 18:40; se qualcuno ha toccato ancora, i controlli 3 e 4 vanno
-rifatti (comandi sotto, si rifanno in un minuto).
+Reviewer: `revisore`. Date: 12/12/2026, 18:40. Repo: `mee-know` (v0.2).
+Note: during the audit the files were changed by other agents (README 18:37,
+`bin/mee-know` 18:35, CONTRACT/hooks 18:33). This report covers the state seen
+at 18:40; if anything changed after that, checks 3 and 4 must be run again
+(commands below, one minute).
 
-## Esito
+## Verdict
 
-**PUBBLICABILE quanto al contenuto. NO quanto allo stato attuale del repo:
-2 bloccanti meccanici da chiudere prima del push** (URL del clone, worktree non
-committato). Nessun segreto, nessun percorso privato, nessun dato di cliente.
+**Publishable as to content. NOT as to the state of the repo at the time:
+2 mechanical blockers before the push** (clone URL, uncommitted worktree).
+No secrets, no private paths, no customer data.
 
-## Problemi bloccanti
+## Blockers
 
-1. **URL del clone finto.** `README.md:95` manda a
-   `https://github.com/your-org/mee-know.git`. Il repo non ha nemmeno un remote
-   (`git remote -v` vuoto). Va messo l'URL vero prima di pubblicare, altrimenti
-   la prima riga dell'installazione non funziona.
-2. **La v0.2 non e' committata.** Esiste un solo commit ("Initial mee-know
-   scaffold", la v0.1). In git: `hooks/`, `scripts/`, `tests/`, `hooks/README.md`
-   sono untracked; `examples/memory/` e' mezzo staged; la cancellazione di
-   `hooks/opencode/mee-know-gate.js` e' nel worktree ma non staged; `bin/mee-know`
-   ha modifiche non staged. Chi pusha HEAD pubblica la v0.1, chi fa `git add -A`
-   pubblica anche `CONTRACT.md` (vedi sotto). Prima del push: `git add` esplicito
-   dei file da pubblicare, commit, verifica con `git ls-tree -r HEAD --name-only`.
+1. **Fake clone URL.** `README.md:95` points to
+   `https://github.com/your-org/mee-know.git`. The repo has no remote either
+   (`git remote -v` empty). The real URL must go in before publishing, otherwise
+   the first line of the install does not work.
+2. **v0.2 is not committed.** There is only one commit ("Initial mee-know
+   scaffold", v0.1). In git: `hooks/`, `scripts/`, `tests/`, `hooks/README.md`
+   are untracked; `examples/memory/` is half staged; the deletion of
+   `hooks/opencode/mee-know-gate.js` is in the worktree but not staged;
+   `bin/mee-know` has unstaged changes. Whoever pushes HEAD publishes v0.1;
+   whoever runs `git add -A` also publishes `CONTRACT.md` (see below). Before
+   the push: `git add` explicitly the files to publish, commit, verify with
+   `git ls-tree -r HEAD --name-only`.
 
-## Da decidere prima di pubblicare (non bloccante: e' nel contratto)
+## To decide before publishing (not a blocker: it is in the contract)
 
-- **Il riuso non guarda la domanda.** `context` riusa il blocco se l'area e la
-  mtime sono le stesse (`bin/mee-know:455-459`); ma l'area "pianificata" e'
-  quella nominata nella domanda oppure l'ultima salvata, quindi in pratica conta
-  solo la mtime. Risultato: la seconda domanda sullo stesso argomento riceve i
-  RISULTATI della domanda precedente. Provato: dopo `context "prenotazioni:
-  booking senza disponibilita"`, la domanda `context "colori contrasto
-  pannello"` risponde `{"decisione":"riuso","area":"prenotazioni"}` senza
-  `results`, con il blocco di prima. README ("Il riuso") e CONTRACT lo dicono
-  ("restituisce subito il blocco di prima"), ma "Limiti onesti" non avverte che
-  i risultati possono essere di un'altra domanda. Con i ganci, che chiamano
-  `context` a ogni messaggio, e' il caso normale, non l'eccezione. O si dice nei
-  limiti, o il riuso include la domanda nella chiave (es. hash della domanda).
-- **Il gate non si apre con `context`.** `context` esegue la ricerca ma non segna
-  la sessione "ready": servono `search` o `mark` (`bin/mee-know:509, 537`).
-  Provato: `context` poi `gate` esce 2; `search` poi `gate` esce 0. Il gancio
-  OpenCode del gate e' stato rimosso (bene, vedi sotto), quindi oggi non e'
-  un blocco; ma il README dice "un gancio puo' bloccare finche' l'agente non ha
-  cercato" e il gancio documentato non apre mai il gate. Meglio dirlo.
+- **Reuse does not look at the question.** `context` reuses the block if the
+  area and the mtime are the same (`bin/mee-know:455-459`); but the "planned"
+  area is either the one named in the question or the last saved one, so in
+  practice only the mtime counts. Result: the second question on the same
+  subject gets the RESULTS of the previous question. Tested: after `context
+  "prenotazioni: booking senza disponibilita"`, the question `context "colori
+  contrasto pannello"` answers `{"decisione":"riuso","area":"prenotazioni"}`
+  without `results`, with the previous block. README ("Il riuso") and CONTRACT
+  say it ("restituisce subito il blocco di prima"), but "Limiti onesti" does
+  not warn that the results can belong to another question. With the hooks,
+  which call `context` on every message, this is the normal case, not the
+  exception. Either say it in the limits, or include the question in the reuse
+  key (e.g. a hash of the question).
+- **The gate is not opened by `context`.** `context` runs the search but does
+  not mark the session "ready": `search` or `mark` are needed
+  (`bin/mee-know:509, 537`). Tested: `context` then `gate` exits 2; `search`
+  then `gate` exits 0. The OpenCode gate hook was removed (good, see below), so
+  today it is not a block; but the README says "a hook can block until the
+  agent has searched" and the documented hook never opens the gate. Better to
+  say so.
 
-## Problemi minori (documentazione)
+## Minor issues (documentation)
 
 1. `hooks/README.md:28`: "If you copy a hook instead of using the checkout, step
-   2 becomes `$HOME/bin/mee-know`" vale per i due ganci Python. Per i ganci JS
-   copiati la ricerca relativa e' `~/.config/bin/mee-know` (OpenCode) e
-   `~/.dsh/bin/mee-know` (DSH). Vero solo se si usa `MEE_KNOW_BIN`/`PATH`, che
-   infatti e' quello che dice `install.sh`.
-2. `README.md:11` e `:91`: "nessuna dipendenza oltre Python 3.10" / "Requisiti:
-   Python 3.10. Nient'altro". I ganci OpenCode e DSH sono JS e girano nel Node
-   dell'agente: nessun pacchetto npm, ma un runtime Node ci vuole. Precisare
-   "la CLI richiede solo Python; i ganci JS girano nel Node dell'agente".
-   Inoltre il codice gira anche su Python 3.9.6 (qui le 8 prove sono verdi su
-   3.9.6): il minimo dichiarato e' piu' alto del necessario, non un difetto.
-3. `README.md` tabella comandi: `search`, `gate`, `prompt`, `mark`, `status`
-   accettano `--session` e `gate` anche `--tool`, che il README non nomina
-   (CONTRACT nomina `--session` solo per `gate`). Facoltativo documentarli.
-4. `CONTRACT.md:56` (interno): "altrimenti tieni l'ultima dello stato"; il codice
-   ora usa l'area **con piu' risultati** e lo dice il README (`README.md:68-70`).
-   Allineare il CONTRACT o e' l'unico documento che resta indietro.
-5. `README.md` esempio di output: e' dichiarato "risposta accorciata", ma le
-   righe dei risultati non sono quelle vere della stessa domanda (la prima vera
-   e' `design/spazi-e-colori.md:10`, nell'esempio e'
-   `prenotazioni/senza-disponibilita.md:9`). Se resta "accorciata" va bene;
-   meglio rigenerarla da una esecuzione vera per non doverla spiegare.
-6. esempio di output (`README.md:45-65`): la mappa mostra 2 note su 5 e lo STATO 1 sezione
-   su 2 (il codice ne stampa 2). Coperto da "risposta accorciata", segnalato
-   per completezza.
-7. `.gitignore` ignora lo stato solo se sta in `.local/` o `.mee-know/`: se un
-   utente punta `MEE_KNOW_STATE` alla radice del repo, `dove-siamo.json` resta
-   untracked. Non serve altro (lo stato non e' nel repo).
+   2 becomes `$HOME/bin/mee-know`" applies to the two Python hooks. For copied
+   JS hooks the relative lookup is `~/.config/bin/mee-know` (OpenCode) and
+   `~/.dsh/bin/mee-know` (DSH). True only when using `MEE_KNOW_BIN`/`PATH`,
+   which is what `install.sh` does.
+2. `README.md:11` and `:91`: "no dependency beyond Python 3.10" / "Requires:
+   Python 3.10. Nothing else". The OpenCode and DSH hooks are JS and run in the
+   agent's Node: no npm package, but a Node runtime is needed. Clarify: "the
+   CLI needs only Python; the JS hooks run in the agent's Node". Also the code
+   runs on Python 3.9.6 too (here the 8 tests are green on 3.9.6): the stated
+   minimum is higher than needed, not a defect.
+3. `README.md` command table: `search`, `gate`, `prompt`, `mark`, `status`
+   accept `--session` and `gate` also `--tool`, which the README does not
+   mention (CONTRACT names `--session` only for `gate`). Optional to document
+   them.
+4. `CONTRACT.md:56` (internal): "altrimenti tieni l'ultima dello stato"; the
+   code now uses the area **with the most results** and the README says so
+   (`README.md:68-70`). Align the CONTRACT or it is the only document left
+   behind.
+5. `README.md` output example: declared "shortened answer", but the result lines
+   are not the real ones for the same question (the first real one is
+   `design/spazi-e-colori.md:10`, in the example it is
+   `prenotazioni/senza-disponibilita.md:9`). If it stays "shortened" it is
+   fine; better to regenerate it from a real run so it does not need
+   explaining.
+6. output example (`README.md:45-65`): the map shows 2 notes out of 5 and the
+   STATUS 1 section out of 2 (the code prints 2). Covered by "shortened
+   answer", flagged for completeness.
+7. `.gitignore` ignores the state only if it sits in `.local/` or `.mee-know/`:
+   if a user points `MEE_KNOW_STATE` at the repo root, `dove-siamo.json` stays
+   untracked. Nothing else needed (the state is not in the repo).
 
-## Cose gia' a posto (verificate)
+## Things already in order (verified)
 
-- **Segreti e percorsi privati** — cercati nel worktree e in tutta la storia
-  git (`/Users/`, `sk-`, `ghp_`, `password`, `api_key`, `github_pat_`, `nvapi-`,
-  `/home/`, email): nessun segreto, nessun percorso reale, nessun dato di
-  cliente. Le uniche righe che contengono i pattern sono i **testi dei
-  controlli stessi** (`scripts/check.sh:12-17`, `SECURITY.md:36`,
-  `tests/test_mee_know.py:264` che *vieta* `/Users/`, `CONTRACT.md:65` che lo
-  vieta, `README.md:17` dove "token" e' prosa, `.gitignore:7` `*.secret`,
-  `examples/memory/regole/niente-dati-veri.md:12` che li vieta).
-- `gitleaks dir . --redact --no-banner` → `no leaks found`.
-- **Storia git pulita**: un solo commit (v0.1 scaffold), nessun segreto.
-- **Nomi di clienti**: nessuno (cerco anche `Dall'Oste`, Scicchitano,
-  srwebdemo, Le Vigne, Pecora Nera). Gli esempi sono inventati.
-- **il gate non e' piu' installato dal default**: `hooks/opencode/mee-know-gate.js`
-  e' stato tolto dal worktree e `hooks/README.md` non lo promette piu'. La
-  contraddizione "il gate e' opzionale ma `install.sh` lo copia" e' chiusa, a
-  patto di **committare la cancellazione** (e' in HEAD, vedi bloccante 2).
+- **Secrets and private paths** - searched in the worktree and in the whole git
+  history (`/Users/`, `sk-`, `ghp_`, `password`, `api_key`, `github_pat_`,
+  `nvapi-`, `/home/`, email): no secret, no real path, no customer data. The
+  only lines containing the patterns are the **texts of the checks themselves**
+  (`scripts/check.sh:12-17`, `SECURITY.md:36`, `tests/test_mee_know.py:264`
+  which *forbids* `/Users/`, `CONTRACT.md:65` which forbids it, `README.md:17`
+  where "token" is prose, `.gitignore:7` `*.secret`,
+  `examples/memory/regole/niente-dati-veri.md:12` which forbids them).
+- `gitleaks dir . --redact --no-banner` -> `no leaks found`.
+- **Clean git history**: one commit (v0.1 scaffold), no secrets.
+- **Customer names**: none (also searched `Dall'Oste`, Scicchitano, srwebdemo,
+  Le Vigne, Pecora Nera). The examples are invented.
+- **the gate is no longer installed by default**: `hooks/opencode/mee-know-gate.js`
+  was removed from the worktree and `hooks/README.md` no longer promises it.
+  The contradiction "the gate is optional but `install.sh` copies it" is
+  closed, provided the deletion is **committed** (it is in HEAD, see blocker 2).
 
-## Controlli eseguiti (esito esatto)
+## Checks run (exact result)
 
-### 3. `context` sugli esempi
+### 3. `context` on the examples
 
-Stato pulito (`MEE_KNOW_STATE` nuova):
+Clean state (`MEE_KNOW_STATE` new):
 
 ```
 MEE_KNOW_DIR=examples/memory MEE_KNOW_STATUS=examples/STATUS.md \
 MEE_KNOW_STATE=/tmp/rs4 bin/mee-know context "booking senza disponibilita" --json
 ```
 
-Esito: `decisione: ricerca`, `area: prenotazioni`, `blocco` non vuoto (2089
-caratteri), `results` 6 righe. Area diversa da `.`: **OK**. Campi
-`decisione`/`area`/`blocco`: **OK** (e `results`).
+Result: `decisione: ricerca`, `area: prenotazioni`, `blocco` not empty (2089
+characters), `results` 6 lines. Area different from `.`: **OK**. Fields
+`decisione`/`area`/`blocco`: **OK** (and `results`).
 
-Con `/tmp/review-state` (gia' popolata da una prima esecuzione, come da
-comando del compito): esce `{"decisione":"riuso","area":"design"}`. Non e' un
-errore della prova: e' il riuso che restituisce il blocco precedente (vedi
-"Da decidere"). Non ho trovato una parola della domanda che nomini un'area,
-quindi l'area viene dai risultati; con lo stato vecchio resta quella salvata.
+With `/tmp/review-state` (already populated by a first run, as per the task
+command): it prints `{"decisione":"riuso","area":"design"}`. Not a test error:
+it is the reuse returning the previous block (see "To decide"). I found no word
+of the question naming an area, so the area comes from the results; with the
+old state it stays the saved one.
 
 ### 4. `bash scripts/check.sh`
 
@@ -128,44 +134,39 @@ OK
 EXIT=0
 ```
 
-Nessuna riga di segreti/percorsi stampata: il grep del controllo non ha trovato
-niente. Esito: **VERDE**.
+No secret/path line printed: the grep in the check found nothing. Result:
+**GREEN**.
 
-Altro provato a mano: gancio Claude Code sull'esempio (`echo '{"prompt":"caparra
-prenotazione"}' | ... python3 hooks/claude-code/kb-context.py`) stampa
-`hookSpecificOutput.additionalContext` non vuoto; `context` su cartella vuota
-esce 0; `status` legge 5 note e 3 aree.
+Also tested by hand: Claude Code hook on the example (`echo
+'{"prompt":"caparra prenotazione"}' | ... python3 hooks/claude-code/kb-context.py`)
+prints a non-empty `hookSpecificOutput.additionalContext`; `context` on an
+empty folder exits 0; `status` reads 5 notes and 3 areas.
 
-### 5. README vs codice — divergenze
+### 5. README vs code - divergences
 
-Nessuna divergenza sostanziale su comandi, variabili e campi JSON dopo le
-correzioni di questa sera: `context --json` = `{decisione, area, blocco,
-results}` (README e CONTRACT d'accordo; su `riuso` manca `results`, su `errore`
-c'e' `error`), variabili e default combaciano (`MEE_KNOW_DIR`, `_STATUS`,
-`_STATE`, `_AREAS`, `_MAX_AGE_DAYS`, `_BACKEND`, `_BIN`), install copia le
-quattro cartelle dette dal README, la mappa e' max 20, risultati max 6, stato
-prime 2 sezioni. Restano solo i punti "minori" 1-7 sopra (di cui il 4 e' il
-CONTRACT, interno).
+No substantial divergence on commands, variables and JSON fields after tonight's
+fixes: `context --json` = `{decisione, area, blocco, results}` (README and
+CONTRACT agree; on `riuso` there is no `results`, on `errore` there is `error`),
+variables and defaults match (`MEE_KNOW_DIR`, `_STATUS`, `_STATE`, `_AREAS`,
+`_MAX_AGE_DAYS`, `_BACKEND`, `_BIN`), install copies the four folders named by
+the README, the map is max 20, results max 6, status first 2 sections. Only the
+"minor" points 1-7 above remain (of which 4 is the CONTRACT, internal).
 
-## File che NON devono finire nel repo pubblico
+## Files that must NOT end up in the public repo
 
-- `CONTRACT.md` — contratto di lavoro interno fra gli agenti (compiti, confini di
-  scrittura). Oggi e' untracked: non aggiungerlo.
-- `REVIEW.md` — questo report.
-- Nient'altro: `README.md`, `SECURITY.md`, `CREDITS.md`, `LICENSE`,
-  `examples/` (dati finti), `hooks/`, `scripts/`, `tests/`, `bin/` sono
-  pubblicabili. Lo stato locale (`.local/`, `.mee-know/`) e' gia' in
-  `.gitignore`.
+- `CONTRACT.md` - internal working contract between the agents (tasks, write
+  boundaries). Today it is untracked: do not add it.
+- `REVIEW.md` - this report.
 
-## Cosa manca per chiudere (in ordine)
+## What is missing to close (in order)
 
-1. Mettere l'URL vero del repo in `README.md:95` (o togliere il blocco `git
-   clone` e dire "scarica lo zip").
-2. `git add` esplicito di bin, hooks, scripts, tests, examples, README,
-   SECURITY, CREDITS, LICENSE, .gitignore (NON CONTRACT.md, NON REVIEW.md),
-   commit, poi `git ls-tree` per verificare cosa parte. Includere la
-   cancellazione di `hooks/opencode/mee-know-gate.js`.
-3. Decidere il punto sul riuso (una riga nei limiti, o chiave con la domanda) e
-   allineare `CONTRACT.md` all'area "con piu' risultati" (anche se resta
-   interno).
-4. Rifare `bash scripts/check.sh` sull'ultimo commit e riportare l'esito.
+1. Put the real repo URL in `README.md:95` (or drop the `git clone` block and
+   say "download the zip").
+2. Explicit `git add` of bin, hooks, scripts, tests, examples, README, SECURITY,
+   CREDITS, LICENSE, .gitignore (NOT CONTRACT.md, NOT REVIEW.md), commit, then
+   `git ls-tree` to verify what goes. Include the deletion of
+   `hooks/opencode/mee-know-gate.js`.
+3. Decide the reuse point (one line in the limits, or a key with the question)
+   and align `CONTRACT.md` to the area "with the most results" (even if it
+   stays internal).
+4. Rerun `bash scripts/check.sh` on the last commit and report the result.
