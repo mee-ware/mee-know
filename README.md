@@ -1,17 +1,17 @@
 # mee-know
 
-**Your notes reach the model before it answers — on every message, on every agent.**
+**Proactive: your notes reach the model before it answers, on every message, on every agent.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Dependencies: none](https://img.shields.io/badge/dependencies-none-blue.svg)]
 [![Network: none](https://img.shields.io/badge/network-none-orange.svg)]
 [![Install: one command](https://img.shields.io/badge/install-one%20command-purple.svg)]
 
-mee-know keeps your notes as plain markdown files on disk and, before the model
-answers, injects a short block into its context: the rules, the areas, a map of
-the notes, the current status, and the pieces of memory that match the
-question. If the area, the folder and the question haven't changed, it reuses
-the same block and doesn't search again.
+mee-know is proactive: it keeps your notes as plain markdown files on disk and,
+before the model answers, injects a short block into its context. The rules,
+the areas, a map of the notes, the current status, and the pieces of memory
+that match the question. If the area, the folder and the question haven't
+changed, it reuses the same block and doesn't search again.
 
 ```bash
 git clone https://github.com/mee-ware/mee-know.git && cd mee-know
