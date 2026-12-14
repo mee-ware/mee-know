@@ -435,15 +435,27 @@ def _render(question: str, area: str, terms: list[str],
     return "\n".join(lines)
 
 
+
+def _find(question: str) -> list[tuple[str, int, str]]:
+    """Matches for a question: semantic when the local index is on, else grep."""
+    terms = _terms(question)
+    if BACKEND == "agentmemory":
+        matches, _ = _scan_semantic(question, terms)
+        if matches:
+            return matches
+    matches, _ = _scan(terms)
+    # piu' parole diverse della domanda in un file, piu' quel file va in cima
+    conta: dict[str, int] = {}
+    for rel, _n, _t in matches:
+        conta[rel] = conta.get(rel, 0) + 1
+    matches.sort(key=lambda m: (-conta[m[0]], m[0], m[1]))
+    return matches
+
+
 def _build_context(question: str, cached: dict) -> tuple[str, str, list[tuple[str, int, str]]]:
     """Search the whole memory, pick the area from the results, render the block."""
     terms = _terms(question)
-    if BACKEND == "agentmemory":
-        matches, _total = _scan_semantic(question, terms)
-        if not matches:
-            matches, _total = _scan(terms)
-    else:
-        matches, _total = _scan(terms)
+    matches = _find(question)
     area = _final_area(question, cached, matches)
     return _render(question, area, terms, matches), area, matches
 
@@ -590,7 +602,8 @@ def cmd_search(args: argparse.Namespace) -> int:
     if not query:
         print("mee-know: empty query", file=sys.stderr)
         return 2
-    matches, total = _scan(_terms(query), area=".")
+    matches = _find(query)
+    total = len(matches)
     for rel, number, text in matches[:MAX_SEARCH_LINES]:
         print(f"{rel}:{number}: {text}")
     if total == 0:

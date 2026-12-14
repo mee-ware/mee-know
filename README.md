@@ -71,6 +71,11 @@ Measured on this warehouse (183 notes, 14/12/2026): the whole base is about
 124,000 tokens; one question gets a block of about 1,600 tokens, 1.3% of it,
 in under 0.2 seconds. Run `scripts/misura.py` to measure yours.
 
+Accuracy, 8 known questions on this warehouse (14/12/2026): the note the
+question is about lands first with **word search 1 of 8**, with **local Qwen
+embeddings 6 of 8**. Run `scripts/misura-precisione.py` with your own
+`prove.tsv` to measure yours.
+
 ## Architecture & Local Performance
 
 mee-know runs locally on macOS, Windows and Linux with zero cloud lock-in.
