@@ -1,6 +1,11 @@
 # mee-know
 
-**A local markdown knowledge base that sits in front of your model, not behind it.**
+**Your notes reach the model before it answers — on every message, on every agent.**
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Dependencies: none](https://img.shields.io/badge/dependencies-none-blue.svg)]
+[![Network: none](https://img.shields.io/badge/network-none-orange.svg)]
+[![Install: one command](https://img.shields.io/badge/install-one%20command-purple.svg)]
 
 mee-know keeps your notes as plain markdown files on disk and, before the model
 answers, injects a short block into its context: the rules, the areas, a map of
@@ -8,8 +13,28 @@ the notes, the current status, and the pieces of memory that match the
 question. If the area, the folder and the question haven't changed, it reuses
 the same block and doesn't search again.
 
+```bash
+git clone https://github.com/mee-ware/mee-know.git && cd mee-know
+./installa.sh --prova     # one command: install + self-test
+```
+
+This is what the model sees before it answers (fake example, shortened):
+
+```
+# mee-know — entry door
+Rules: don't invent; cite the file and date; no customer data.
+Areas: booking, design, rules
+Map:
+- no-availability.md · Booking widget with no availability — How the widget behaves when there is no space on that date.
+Area: booking. Searched: 14/12 08:30.
+
+--- RESULTS (up to 6 files, with path and line) ---
+booking/no-availability.md:9: When the chosen date has no space, the widget must not show an empty grid.
+```
+
 One knowledge base, every agent: the same block goes to Claude Code, Codex,
-OpenCode and DeepSeek Harness through four thin hooks.
+OpenCode and DeepSeek Harness through four thin hooks. It runs in production
+on the whole OpenMausBot fleet of bots.
 
 ```
 local markdown notes
@@ -26,12 +51,11 @@ short block injected into context before the model responds
 
 <img src="assets/mee-know-icon.png" width="96" alt="mee-know">
 
-Free, MIT, no API key, no network calls, one-command install. v1.0 is
-deliberately lean: Python 3.10+ standard library only for the CLI, grep for
-search. The full system — local embeddings with Qwen and a semantic Agent
-Memory index — is documented in [docs/TUTORIAL.md](docs/TUTORIAL.md) and lands
-as an optional backend in 1.1 (`MEE_KNOW_BACKEND=agentmemory`); the notes never
-change.
+v1.0 is deliberately lean: Python 3.10+ standard library only for the CLI,
+grep for search. The full system — local embeddings with Qwen and a semantic
+Agent Memory index — is documented in [docs/TUTORIAL.md](docs/TUTORIAL.md) and
+lands as an optional backend in 1.1 (`MEE_KNOW_BACKEND=agentmemory`); the
+notes never change.
 
 ## The problem
 
