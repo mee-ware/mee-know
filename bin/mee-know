@@ -27,7 +27,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-VERSION = "1.1"
+VERSION = "1.2"
 
 MAP_LIMIT = 20          # door: at most this many notes in the map
 MAX_FILES = 6           # context: at most this many files in the results
@@ -337,38 +337,75 @@ def _scan(terms: list[str], area: str = ".") -> tuple[list[tuple[str, int, str]]
 
 def _semantic_files(question: str) -> list[str]:
     """Rank notes through the local Agent Memory service (no network, no key).
-    Returns note file names; empty list when the service is off."""
+    Returns note file names in order; empty list when the service is off."""
     secret_file = Path(os.environ.get("MEE_KNOW_SECRET") or "~/.agentmemory/secret").expanduser()
     url = os.environ.get("MEE_KNOW_AGENTMEMORY_URL", "http://localhost:3111/agentmemory/smart-search")
+    project = os.environ.get("MEE_KNOW_PROJECT", "regole-memorie").strip()
     try:
         secret = secret_file.read_text(encoding="utf-8").strip()
-        body = json.dumps({"query": question, "limit": 12}).encode("utf-8")
-        req = urllib.request.Request(url, body, {"Authorization": "Bearer " + secret,
-                                                 "Content-Type": "application/json"})
-        data = json.load(urllib.request.urlopen(req, timeout=8))
-    except Exception:
+    except OSError:
         return []
-    names: list[str] = []
-    for r in data.get("results", []) or []:
-        m = re.search(r"FILE (\S+)", str(r.get("title", "")))
-        if m and m.group(1) not in names:
-            names.append(m.group(1))
-    return names
-
-
-def _scan_semantic(question: str, terms: list[str]) -> tuple[list[tuple[str, int, str]], int]:
-    """Semantic search first, then the matching lines from the notes it ranked."""
-    names = _semantic_files(question)
-    by_base = {path.name: path for path in _note_paths(".")}
-    matches: list[tuple[str, int, str]] = []
-    for name in names:
-        path = by_base.get(name) or by_base.get(name + ".md")
-        if path is None:
+    for attempt in ([project, ""] if project else [""]):
+        body_dict = {"query": question, "limit": 12}
+        if attempt:
+            body_dict["project"] = attempt
+        try:
+            req = urllib.request.Request(url, json.dumps(body_dict).encode("utf-8"),
+                                         {"Authorization": "Bearer " + secret,
+                                          "Content-Type": "application/json"})
+            data = json.load(urllib.request.urlopen(req, timeout=8))
+        except Exception:
             continue
+        names: list[str] = []
+        for r in data.get("results", []) or []:
+            m = re.search(r"FILE (\S+)", str(r.get("title", "")))
+            if m and m.group(1) not in names:
+                names.append(m.group(1))
+        if names:
+            return names
+    return []
+
+
+def _note_keyword_score(terms: list[str]) -> dict[str, float]:
+    """What each note says about the question words, in its metadata (name,
+    description, aliases: weight 5) and in its text (weight 1.5)."""
+    scores: dict[str, float] = {}
+    for path in _note_paths("."):
         text = _read(path)
         if not text:
             continue
-        rel = _rel(path)
+        meta, body = _split_frontmatter(text)
+        head = " ".join(str(v) for v in meta.values()).casefold()
+        tail = body.casefold()
+        score = 0.0
+        for term in terms:
+            if term in head:
+                score += 8.0
+            elif term in tail:
+                score += 1.5
+        scores[_rel(path)] = score
+    return scores
+
+
+def _scan_semantic(question: str, terms: list[str]) -> tuple[list[tuple[str, int, str]], int]:
+    """Semantic ranking from the local index, fused with the words each note
+    carries, so a note whose aliases are the words people type wins even when
+    the embedding model ranks it sixth."""
+    names = _semantic_files(question)
+    kw = _note_keyword_score(terms)
+    scored: dict[str, float] = {rel: v for rel, v in kw.items() if v > 0}
+    rel_by_stem = {Path(rel).stem: rel for rel in kw}
+    for rank, name in enumerate(names):
+        stem = name[:-3] if name.endswith(".md") else name
+        rel = rel_by_stem.get(stem)
+        if rel:
+            scored[rel] = scored.get(rel, 0.0) + 10.0 / (rank + 1)
+    matches: list[tuple[str, int, str]] = []
+    for rel in sorted(scored, key=lambda r: (-scored[r], r)):
+        path = BASE / rel
+        text = _read(path)
+        if not text:
+            continue
         hit = False
         for number, line in enumerate(text.splitlines(), 1):
             folded = line.casefold()
