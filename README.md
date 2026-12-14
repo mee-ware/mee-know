@@ -235,6 +235,11 @@ default).
 | `mee-know prompt` | Marks the session as "to search" (the hook calls it on every message). |
 | `mee-know mark` | Marks the session as "searched". |
 | `mee-know status` | Summary: notes folder, note count, areas, status file, state folder, session gate, last saved block. |
+| `mee-know review` | Optional human review: lists notes changed since your last confirmation, with date and title. `--ok` confirms them all. Nothing is injected and nothing blocks. |
+
+## Optional: human review
+
+Rules change daily. `mee-know review` shows the notes written since the last time you looked (path, date, title); `mee-know review --ok` marks them as seen. It is optional: nothing is injected, nothing blocks, and the hooks never wait for a human.
 
 ## Hooks
 

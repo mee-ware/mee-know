@@ -27,7 +27,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-VERSION = "1.2"
+VERSION = "1.3"
 
 MAP_LIMIT = 20          # door: at most this many notes in the map
 MAX_FILES = 6           # context: at most this many files in the results
@@ -706,6 +706,42 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def _review_file() -> Path:
+    return STATE_DIR / "review.json"
+
+
+def _review_at() -> float:
+    try:
+        return float(json.loads(_review_file().read_text(encoding="utf-8")).get("at", 0))
+    except (OSError, ValueError):
+        return 0.0
+
+
+def cmd_review(args: argparse.Namespace) -> int:
+    """Optional human review: notes written since the last confirmation."""
+    notes = _note_paths(".", use_areas=True)
+    last = _review_at()
+    now = time.time()
+    changed = [p for p in notes if p.stat().st_mtime > last]
+    if args.ok:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        _review_file().write_text(
+            json.dumps({"at": now, "confirmed": len(changed)}), encoding="utf-8")
+        print(f"confirmed {len(changed)} notes ({time.strftime('%d/%m %H:%M')})")
+        return 0
+    if not changed:
+        print("nothing new since the last review" if last else "no notes to review")
+        return 0
+    for path in changed:
+        meta, body = _split_frontmatter(_read(path))
+        title = meta.get("title") or _first_heading(body) or path.stem
+        date = time.strftime("%d/%m", time.localtime(path.stat().st_mtime))
+        print(f"{_rel(path)}  {date}  {title}")
+    print(f"{len(changed)} notes changed since last review. "
+          "Run 'mee-know review --ok' to confirm them.")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="mee-know",
@@ -739,6 +775,10 @@ def build_parser() -> argparse.ArgumentParser:
     mark = sub.add_parser("mark", help="mark the session as searched")
     mark.add_argument("--session", default=None)
     mark.set_defaults(func=cmd_mark)
+
+    review = sub.add_parser("review", help="optional: list notes changed since your last human review")
+    review.add_argument("--ok", action="store_true", help="confirm every note listed now")
+    review.set_defaults(func=cmd_review)
 
     status = sub.add_parser("status", help="print memory, status file and gate state")
     status.add_argument("--session", default=None)

@@ -97,6 +97,7 @@ class MeeKnowTest(unittest.TestCase):
             MEE_KNOW_DIR=str(self.memory),
             MEE_KNOW_STATUS=str(self.status),
             MEE_KNOW_STATE=str(self.state),
+            MEE_KNOW_BACKEND="grep",
         )
 
     def tearDown(self) -> None:
@@ -260,6 +261,16 @@ class MeeKnowTest(unittest.TestCase):
         self.assertTrue(any(word in results for word in EMPTY_WORDS), f"silent results: {results!r}")
 
     # -- 8. no private paths in the output -----------------------------
+
+    def test_07b_review_lists_changes_and_confirms(self) -> None:
+        first = self.run_cli("review")
+        self.assertEqual(first.returncode, 0)
+        self.assertIn("changed since last review", first.stdout)
+        ok = self.run_cli("review", "--ok")
+        self.assertEqual(ok.returncode, 0)
+        self.assertIn("confirmed", ok.stdout)
+        again = self.run_cli("review")
+        self.assertIn("nothing new", again.stdout)
 
     def test_08_no_private_paths_in_output(self) -> None:
         calls = [
