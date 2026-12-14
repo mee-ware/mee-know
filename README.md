@@ -40,7 +40,7 @@ on the whole OpenMausBot fleet of bots.
 local markdown notes
         |
         v
-search            (keyword grep in v1.0, local embeddings in 1.1)
+search            (keyword grep, or local embeddings with Agent Memory)
         |
         v
 hooks inside Claude Code, Codex, OpenCode, DeepSeek Harness
@@ -51,11 +51,10 @@ short block injected into context before the model responds
 
 <img src="assets/mee-know-icon.png" width="96" alt="mee-know">
 
-v1.0 is deliberately lean: Python 3.10+ standard library only for the CLI,
-grep for search. The full system — local embeddings with Qwen and a semantic
-Agent Memory index — is documented in [docs/TUTORIAL.md](docs/TUTORIAL.md) and
-lands as an optional backend in 1.1 (`MEE_KNOW_BACKEND=agentmemory`); the
-notes never change.
+The core is deliberately lean: Python 3.10+ standard library only for the CLI.
+Search is grep by default, and becomes semantic with the local index you already
+run, Agent Memory with Qwen embeddings (`MEE_KNOW_BACKEND=agentmemory`); when
+that service is off, it falls back to grep. The notes never change either way.
 
 ## The problem
 
@@ -73,8 +72,8 @@ moment it decides — once, the same for every model.
 It is a RAG in the strict sense: it retrieves notes and puts them in context
 before the model answers. The architecture is the **OKF + RAG** mix: markdown
 notes are the authoritative part (Open Knowledge Format: approved facts live in
-versioned markdown files), retrieval is the RAG part. v1.0 does the lexical
-part; the semantic index is optional and arrives with 1.1.
+versioned markdown files), retrieval is the RAG part. Word search works out of
+the box; the semantic index is one setting away (`MEE_KNOW_BACKEND=agentmemory`).
 
 - **Retrieval:** grep over the notes, plus the entry door and the status.
 - **Augmentation:** the block enters the model's context; the model generates.
@@ -195,7 +194,7 @@ default).
 | `MEE_KNOW_STATE` | `~/.local/state/mee-know` | Where `last-block.json` (reuse) and the gate state live. |
 | `MEE_KNOW_AREAS` | subfolders of `MEE_KNOW_DIR` that hold notes | The areas, comma-separated. |
 | `MEE_KNOW_MAX_AGE_DAYS` | `7` | A saved block older than N days is discarded and the search runs again. |
-| `MEE_KNOW_BACKEND` | `grep` | How search works. In this version only `grep`. |
+| `MEE_KNOW_BACKEND` | `grep` | How search works: `grep` (default) or `agentmemory` (local semantic index, falls back to grep if the service is off). |
 | `MEE_KNOW_BIN` | `mee-know` | Path of the CLI, used by the hooks. |
 
 ## Commands

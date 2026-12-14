@@ -24,9 +24,10 @@ import os
 import re
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
-VERSION = "1.0"
+VERSION = "1.1"
 
 MAP_LIMIT = 20          # door: at most this many notes in the map
 MAX_FILES = 6           # context: at most this many files in the results
@@ -333,6 +334,54 @@ def _scan(terms: list[str], area: str = ".") -> tuple[list[tuple[str, int, str]]
     return matches, len(matches)
 
 
+
+def _semantic_files(question: str) -> list[str]:
+    """Rank notes through the local Agent Memory service (no network, no key).
+    Returns note file names; empty list when the service is off."""
+    secret_file = Path(os.environ.get("MEE_KNOW_SECRET") or "~/.agentmemory/secret").expanduser()
+    url = os.environ.get("MEE_KNOW_AGENTMEMORY_URL", "http://localhost:3111/agentmemory/smart-search")
+    try:
+        secret = secret_file.read_text(encoding="utf-8").strip()
+        body = json.dumps({"query": question, "limit": 12}).encode("utf-8")
+        req = urllib.request.Request(url, body, {"Authorization": "Bearer " + secret,
+                                                 "Content-Type": "application/json"})
+        data = json.load(urllib.request.urlopen(req, timeout=8))
+    except Exception:
+        return []
+    names: list[str] = []
+    for r in data.get("results", []) or []:
+        m = re.search(r"FILE (\S+)", str(r.get("title", "")))
+        if m and m.group(1) not in names:
+            names.append(m.group(1))
+    return names
+
+
+def _scan_semantic(question: str, terms: list[str]) -> tuple[list[tuple[str, int, str]], int]:
+    """Semantic search first, then the matching lines from the notes it ranked."""
+    names = _semantic_files(question)
+    by_base = {path.name: path for path in _note_paths(".")}
+    matches: list[tuple[str, int, str]] = []
+    for name in names:
+        path = by_base.get(name) or by_base.get(name + ".md")
+        if path is None:
+            continue
+        text = _read(path)
+        if not text:
+            continue
+        rel = _rel(path)
+        hit = False
+        for number, line in enumerate(text.splitlines(), 1):
+            folded = line.casefold()
+            if any(term in folded for term in terms):
+                matches.append((rel, number, _short(line)))
+                hit = True
+        if not hit:
+            first = next((l for l in text.splitlines() if l.strip() and not l.startswith("---")), "")
+            if first:
+                matches.append((rel, 1, _short(first)))
+    return matches, len(matches)
+
+
 def _folder_mtime(files: list[Path]) -> float:
     """Cache stamp: folder, note folders, notes and the status file."""
     targets = [BASE, *files, *(p.parent for p in files)]
@@ -389,7 +438,12 @@ def _render(question: str, area: str, terms: list[str],
 def _build_context(question: str, cached: dict) -> tuple[str, str, list[tuple[str, int, str]]]:
     """Search the whole memory, pick the area from the results, render the block."""
     terms = _terms(question)
-    matches, _total = _scan(terms)
+    if BACKEND == "agentmemory":
+        matches, _total = _scan_semantic(question, terms)
+        if not matches:
+            matches, _total = _scan(terms)
+    else:
+        matches, _total = _scan(terms)
     area = _final_area(question, cached, matches)
     return _render(question, area, terms, matches), area, matches
 
