@@ -71,18 +71,22 @@ Measured on this warehouse (183 notes, 14/12/2026): the whole base is about
 124,000 tokens; one question gets a block of about 1,600 tokens, 1.3% of it,
 in under 0.2 seconds. Run `scripts/misura.py` to measure yours.
 
-## What it is
+## Architecture & Local Performance
 
-It is a RAG in the strict sense: it retrieves notes and puts them in context
-before the model answers. The architecture is the **OKF + RAG** mix: markdown
-notes are the authoritative part (Open Knowledge Format: approved facts live in
-versioned markdown files), retrieval is the RAG part. Word search works out of
-the box; the semantic index is one setting away (`MEE_KNOW_BACKEND=agentmemory`).
+mee-know runs locally on macOS, Windows and Linux with zero cloud lock-in.
 
-- **Retrieval:** grep over the notes, plus the entry door and the status.
-- **Augmentation:** the block enters the model's context; the model generates.
-- **Just in time:** the block is built at question time, not preloaded.
-- **Git:** notes are versioned markdown files; the history is in the repo.
+- **Instant Search:** powered by default grep, for zero-latency retrieval.
+- **Local Context:** all files stay on your system.
+- **Optional Embeddings:** supports local Qwen3 embeddings via MTPLX, without
+  external API calls.
+
+### Model Prerequisites - Mandatory Dependency
+
+Full semantic search requires a local Qwen3 embedding model. You must download
+the Qwen3 model and link it in your config
+(`MEE_KNOW_BACKEND=agentmemory`, `MEE_KNOW_SECRET=~/.agentmemory/secret`) for
+the semantic search to function. The default word search works without it, and
+the hooks never fail when the model or the service is missing.
 
 ## Quickstart
 
