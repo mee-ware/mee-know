@@ -68,17 +68,15 @@ it. It rewrites the wheel, burns tokens, and the next model starts from zero
 again. mee-know was built to put the warehouse in front of the model at the
 moment it decides — once, the same for every model.
 
-## What it is (and isn't)
+## What it is
 
 It is a RAG in the strict sense: it retrieves notes and puts them in context
-before the model answers. It is not a database, not a model, not a note-taking
-app. The architecture is the **OKF + RAG** mix: markdown notes are the
-authoritative part (Open Knowledge Format: approved facts live in versioned
-markdown files), retrieval is the RAG part. v1.0 does the lexical part; the
-semantic index is optional and comes later.
+before the model answers. The architecture is the **OKF + RAG** mix: markdown
+notes are the authoritative part (Open Knowledge Format: approved facts live in
+versioned markdown files), retrieval is the RAG part. v1.0 does the lexical
+part; the semantic index is optional and arrives with 1.1.
 
-- **Retrieval:** grep over the notes (words, not concepts), plus the entry door
-  and the status. No vectors in v1.0; the semantic index is the next step.
+- **Retrieval:** grep over the notes, plus the entry door and the status.
 - **Augmentation:** the block enters the model's context; the model generates.
 - **Just in time:** the block is built at question time, not preloaded.
 - **Git:** notes are versioned markdown files; the history is in the repo.
@@ -219,26 +217,6 @@ them can block a tool call. Each is silent on failure (missing CLI, non-zero
 exit, empty output, timeout): the turn goes on exactly as it was without the
 block. Install them with `installa.sh` or `scripts/install.sh`; details in
 [hooks/README.md](hooks/README.md).
-
-## Where the ideas came from
-
-mee-know was not born from the starter kit, and the order matters. The notes,
-the entry door and the hooks were already running here before Dileep's Company
-Brain Starter Kit entered the picture. This repository is that working setup,
-tidied up and published on 13/12/2026.
-
-From the kit (MIT, github.com/kvsdileep/company-brain-starter-kit) came four
-ideas and no code:
-
-- the entry door: a short text generated from the notes, placed in front of the
-  question;
-- a status log, so the agent knows where the work stands today;
-- the rule "source and date" on every answer;
-- "rewrite, do not append": a note stays a decision instead of a pile of rows.
-
-The mechanism is where the two differ. The kit is a document stack a person
-reads. mee-know hooks the base into four harnesses and puts a short block in
-front of the model before it answers.
 
 ## The full system: embeddings and Agent Memory
 

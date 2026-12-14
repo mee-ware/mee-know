@@ -5,26 +5,23 @@ repository, or it is clearly marked as inspiration / part of the optional full
 system that v1.0 does not call. Every link and license below was checked
 against the project's own page on 2026-12-14.
 
-## Inspiration consulted later: Company Brain Starter Kit
+## Inspiration met later: Company Brain Starter Kit
 
 - **Project:** https://github.com/kvsdileep/company-brain-starter-kit
-- **Author:** GitHub user kvsdileep — **License:** MIT (verified on the repo page)
-- **The base came first.** mee-know's core — entry door, status block, grep
-  search with reuse, the four hooks, just-in-time injection — and the plan for
-  the full system (Agent Memory + local Qwen embeddings) were already built
-  before this kit was ever opened: the repository history shows the initial
-  scaffold and the v0.2 features predating the kit. The kit is not the origin
-  of the system, only a later inspiration.
-- The kit was consulted afterwards (2026-12-12) and only a few small ideas
-  were taken from it (ideas only — no code, file or spec text was copied):
+- **Author:** GitHub user kvsdileep (Dileep) — **License:** MIT
+- **mee-know was born as it is.** The notes, the entry door, the status block,
+  grep search with reuse, the four hooks and just-in-time injection already
+  existed as its own design. Later, in a workshop, we met Dileep's Company
+  Brain Starter Kit, and it gave us inspiration to add a few parts (ideas
+  only: no code, file or spec text was copied):
   - every fact, decision and note carries a source and a date;
   - a session log that records what happened;
-  - house rules (norms) that agents may never break;
+  - house rules that agents never break;
   - "rewrite, don't append" when a note changes.
-- **The real difference: ours is proactive.** A starter kit is a passive brain
-  you query when you remember to; mee-know's hooks run at every message and
-  inject the matching notes into the context before the model answers. The
-  agent never has to ask for them.
+- **The lasting difference: ours is proactive.** A starter kit is a brain you
+  query when you remember to; mee-know's hooks run at every message and put
+  the matching notes in front of the model before it answers, so the agent
+  does not have to ask for them.
 
 ## Part of the OpenMausBot system
 
