@@ -207,7 +207,7 @@ default).
 | `MEE_KNOW_STATE` | `~/.local/state/mee-know` | Where `last-block.json` (reuse) and the gate state live. |
 | `MEE_KNOW_AREAS` | subfolders of `MEE_KNOW_DIR` that hold notes | The areas, comma-separated. |
 | `MEE_KNOW_MAX_AGE_DAYS` | `7` | A saved block older than N days is discarded and the search runs again. |
-| `MEE_KNOW_BACKEND` | `grep` | How search works: `grep` (default) or `agentmemory` (local semantic index, falls back to grep if the service is off). |
+| `MEE_KNOW_BACKEND` | `auto` | How search works: `auto` uses the local semantic index (Agent Memory + Qwen) when it answers, otherwise grep; `grep` forces words; `agentmemory` forces semantic. |
 | `MEE_KNOW_BIN` | `mee-know` | Path of the CLI, used by the hooks. |
 
 ## Commands

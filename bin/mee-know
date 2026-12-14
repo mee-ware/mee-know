@@ -84,7 +84,7 @@ STATE_DIR = Path(
     _env("MEE_KNOW_STATE", str(Path.home() / ".local" / "state" / "mee-know"))
 ).expanduser()
 AREAS = tuple(a.strip() for a in os.environ.get("MEE_KNOW_AREAS", "").split(",") if a.strip())
-BACKEND = _env("MEE_KNOW_BACKEND", "grep")
+BACKEND = _env("MEE_KNOW_BACKEND", "auto")
 try:
     MAX_AGE_DAYS = max(0, int(_env("MEE_KNOW_MAX_AGE_DAYS", "7")))
 except ValueError:
@@ -439,7 +439,7 @@ def _render(question: str, area: str, terms: list[str],
 def _find(question: str) -> list[tuple[str, int, str]]:
     """Matches for a question: semantic when the local index is on, else grep."""
     terms = _terms(question)
-    if BACKEND == "agentmemory":
+    if BACKEND in ("agentmemory", "auto"):
         matches, _ = _scan_semantic(question, terms)
         if matches:
             return matches
