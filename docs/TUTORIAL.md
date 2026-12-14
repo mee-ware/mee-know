@@ -181,3 +181,30 @@ words mix. Technology changes fast; the method doesn't: read, try, measure,
 write.
 
 The repo: `github.com/mee-ware/mee-know`.
+
+## 10. Starting from zero: the questions we get asked
+
+**Do I need an LLM or an embedding model?** No. Version 1.0 searches for
+words. An embedding index is the step after, when the warehouse grows.
+
+**Where do my notes live?** In a folder on your disk, markdown files. Nothing
+moves them, nothing uploads them.
+
+**What if the agent ignores the hook?** Then it answers without the base. The
+hook adds context, it cannot force a model. Measure it: ask a question only a
+note can answer, and see whether the answer cites the note.
+
+**How many notes before I need an index?** Until a search takes longer than a
+second or the hits get noisy. For a few hundred notes, plain words are enough
+and they never hallucinate.
+
+**Does it work with the tool I already use?** Claude Code, Codex, OpenCode and
+DeepSeek Harness have a hook here. Nothing else is required.
+
+**Can I use it at work?** MIT licence, no network calls, no account, no key.
+Read `SECURITY.md` for what the hooks do and do not do.
+
+**Where do the ideas come from?** The notes, the entry door and the hooks
+existed before Dileep's Company Brain Starter Kit. From that kit came four
+ideas and no code: the entry door, the status log, the rule "source and date",
+and "rewrite, do not append".
