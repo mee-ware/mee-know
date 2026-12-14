@@ -82,12 +82,13 @@ Same model (DeepSeek), same 8 known questions, same 183 notes, 14/12/2026:
 
 | | tokens per prompt | right answers | retrieval | model time |
 | --- | --- | --- | --- | --- |
-| mee-know block | 1,816 | 7/8 | 0.25 s | 0.56 s |
-| whole note map in the prompt | 8,670 | 6/8 | - | 0.71 s |
+| mee-know block | 2,268 | 7/8 | 0.36 s | 0.65 s |
+| whole note map in the prompt | 8,670 | 8/8 | - | 0.73 s |
 
-The single miss in both columns is a question where two notes answer equally
-well. The map row is what you get without a search step: every note description
-in front of the model, every time.
+The map row is what you get without a search step: every note description in
+front of the model, every time. The block row pays a quarter of the tokens for
+the same answer most of the time; the one miss is a question where two notes
+answer equally well.
 
 
 ## Architecture & Local Performance
