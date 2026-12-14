@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Prove di mee-know v0.2 (CONTRACT.md).
+"""mee-know v1.0 tests.
 
-Solo libreria standard: unittest, tempfile, subprocess. Niente rete: il motore
-e' grep sui file, non chiama servizi.
+Standard library only: unittest, tempfile, subprocess. No network: the engine
+greps files, it does not call services.
 
-Si lancia dalla radice del repo: python3 -m unittest -v tests.test_mee_know
+Run from the repository root: python3 -m unittest -v tests.test_mee_know
 """
 from __future__ import annotations
 
@@ -22,58 +22,57 @@ BIN = ROOT / "bin" / "mee-know"
 PY = sys.executable
 
 NOTE_BOOKING = """---
-title: Prenotazione senza righe
-description: cosa mostrare quando una prenotazione non ha righe
-aliases: [prenotazione vuota, empty state]
+title: Booking with no rows
+description: what to show when a booking has no rows
+aliases: [empty booking, empty state]
 ---
 
-# Prenotazione senza righe
+# Booking with no rows
 
-Quando non c'e' niente la pagina dice cosa fare: nessuna riga, un bottone.
-La caparra si mostra solo se la prenotazione ha una data.
+When there is nothing, the page says what to do: no rows, one button.
+The deposit is shown only when the booking has a date.
 """
 
 NOTE_PAYMENTS = """---
-title: Rimborsi
-description: come funziona il rimborso
-aliases: [rimborso, rimborsi]
+title: Refunds
+description: how refunds work
+aliases: [refund, refunds]
 ---
 
-# Rimborsi
+# Refunds
 
-Un rimborso totale cancella la caparra e manda un avviso al locale.
+A full refund cancels the deposit and sends a notice to the venue.
 """
 
 NOTE_CACHE = """---
 title: Cache
-description: scadenze della cache
+description: cache expiry
 aliases: [cache, ttl]
 ---
 
 # Cache
 
-La cache ha un ttl di cinque minuti e si invalida dopo un salvataggio.
+The cache has a five-minute ttl and is invalidated after a save.
 """
 
-STATUS = """# Stato
+STATUS = """# Status
 
-## 2026-12-12 - In corso
+## 2026-12-12 - In progress
 
-- Riscrittura di mee-know v0.2.
+- Rewriting mee-know v1.0.
 
-## 2026-12-11 - Fatto
+## 2026-12-11 - Done
 
-- Prove verdi sul motore.
+- Green tests on the engine.
 
-## 2026-12-10 - Sezione tre
+## 2026-12-10 - Section three
 
-- SEZIONE-TRE-VECCHIA non deve comparire nel contesto.
+- OLD-SECTION-THREE must not appear in the context.
 """
 
-# Parole che, nel contratto, un motore onesto usa per dire "non ho trovato
-# niente". Il controllo e' volutamente largo: qui conta che il messaggio
-# esista, non la sua forma.
-EMPTY_WORDS = ("vuot", "nessun", "niente", "no note", "no result", "empty")
+# Words an honest engine uses to say "I found nothing". The check is
+# deliberately loose: what matters is that the message exists, not its shape.
+EMPTY_WORDS = ("empty", "no note", "no result", "nothing")
 
 
 class MeeKnowTest(unittest.TestCase):
@@ -103,10 +102,10 @@ class MeeKnowTest(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
-    # -- aiuti ---------------------------------------------------------
+    # -- helpers -------------------------------------------------------
 
     def run_cli(self, *args: str) -> subprocess.CompletedProcess[str]:
-        self.assertTrue(BIN.exists(), f"manca il motore: {BIN}")
+        self.assertTrue(BIN.exists(), f"missing engine: {BIN}")
         return subprocess.run(
             [PY, str(BIN), *args],
             capture_output=True,
@@ -116,165 +115,165 @@ class MeeKnowTest(unittest.TestCase):
             cwd=str(ROOT),
         )
 
-    def context(self, query: str = "caparra prenotazione", *extra: str):
+    def context(self, query: str = "booking deposit", *extra: str):
         return self.run_cli("context", query, *extra)
 
     def state_file(self) -> pathlib.Path:
-        return self.state / "dove-siamo.json"
+        return self.state / "last-block.json"
 
     def read_state(self) -> dict:
         path = self.state_file()
-        self.assertTrue(path.exists(), f"manca lo stato: {path}")
+        self.assertTrue(path.exists(), f"missing state: {path}")
         return json.loads(path.read_text(encoding="utf-8"))
 
     def both(self, result: subprocess.CompletedProcess[str]) -> str:
         return (result.stdout or "") + (result.stderr or "")
 
-    # -- 1. context: porta, stato, risultati ---------------------------
+    # -- 1. context: door, status, results -----------------------------
 
-    def test_01_context_has_gateway_status_and_results(self) -> None:
+    def test_01_context_has_door_status_and_results(self) -> None:
         result = self.context()
         out = result.stdout
         self.assertEqual(result.returncode, 0, self.both(result))
 
-        # Porta d'ingresso: la prima riga del blocco si presenta come mee-know.
+        # Entry door: the first line of the block introduces mee-know.
         first = next((line for line in out.splitlines() if line.strip()), "")
-        self.assertIn("mee-know", first.lower(), f"prima riga (porta): {first!r}")
-        self.assertIn("porta", first.lower(), f"prima riga (porta): {first!r}")
+        self.assertIn("mee-know", first.lower(), f"first line (door): {first!r}")
+        self.assertIn("entry door", first.lower(), f"first line (door): {first!r}")
 
-        # La mappa viene dal frontmatter: filename · title — description.
-        self.assertIn("Prenotazione senza righe", out)
+        # The map comes from the frontmatter: filename · title — description.
+        self.assertIn("Booking with no rows", out)
 
-        # Sezione di stato: le prime 2 sezioni di STATUS, la terza no.
-        self.assertIn("STATO", out)
-        self.assertIn("In corso", out)
-        self.assertIn("Prove verdi", out)
-        self.assertNotIn("SEZIONE-TRE-VECCHIA", out)
+        # Status section: first 2 sections of STATUS, not the third.
+        self.assertIn("STATUS", out)
+        self.assertIn("In progress", out)
+        self.assertIn("Green tests", out)
+        self.assertNotIn("OLD-SECTION-THREE", out)
 
-        # Risultati: il file che parla della caparra compare, con percorso e riga.
-        self.assertIn("RISULTATI", out)
+        # Results: the file about the deposit appears, with path and line.
+        self.assertIn("RESULTS", out)
         self.assertIn("booking-empty-state.md", out)
 
-    # -- 2. seconda chiamata: stesso blocco ----------------------------
+    # -- 2. second call: same block ------------------------------------
 
     def test_02_second_call_reuses_the_block(self) -> None:
-        first = self.context("caparra prenotazione", "--json")
+        first = self.context("booking deposit", "--json")
         self.assertEqual(first.returncode, 0, self.both(first))
         one = json.loads(first.stdout)
         self.assertTrue(self.state_file().exists())
         state = self.read_state()
-        self.assertEqual(set(state) & {"area", "mtime", "blocco"}, {"area", "mtime", "blocco"})
+        self.assertEqual(set(state) & {"area", "mtime", "block"}, {"area", "mtime", "block"})
 
-        second = self.context("caparra prenotazione", "--json")
+        second = self.context("booking deposit", "--json")
         self.assertEqual(second.returncode, 0, self.both(second))
         two = json.loads(second.stdout)
-        self.assertEqual(two["blocco"], one["blocco"], "il blocco riusato deve essere identico")
+        self.assertEqual(two["block"], one["block"], "the reused block must be identical")
         self.assertNotEqual(
-            one.get("decisione"),
-            two.get("decisione"),
-            "seconda chiamata: la decisione deve distinguere riuso da ricerca",
+            one.get("decision"),
+            two.get("decision"),
+            "second call: the decision must tell reuse apart from search",
         )
 
-        # Anche il testo stampato senza --json resta lo stesso blocco.
-        plain1 = self.context("caparra prenotazione")
-        plain2 = self.context("caparra prenotazione")
+        # Plain text output is the same block too.
+        plain1 = self.context("booking deposit")
+        plain2 = self.context("booking deposit")
         self.assertEqual(plain1.returncode, 0, self.both(plain1))
         self.assertEqual(plain2.returncode, 0, self.both(plain2))
-        self.assertEqual(plain2.stdout, plain1.stdout, "il blocco riusato deve essere identico")
+        self.assertEqual(plain2.stdout, plain1.stdout, "the reused block must be identical")
 
-    # -- 2b. domanda diversa, stessa area: cerca di nuovo --------------
+    # -- 2b. different question, same area: search again ---------------
 
     def test_02b_different_question_searches_again(self) -> None:
-        first = self.context("caparra prenotazione", "--json")
+        first = self.context("booking deposit", "--json")
         self.assertEqual(first.returncode, 0, self.both(first))
-        self.assertEqual(json.loads(first.stdout)["decisione"], "ricerca")
-        second = self.context("colori contrasto pannello", "--json")
+        self.assertEqual(json.loads(first.stdout)["decision"], "search")
+        second = self.context("panel contrast colors", "--json")
         self.assertEqual(second.returncode, 0, self.both(second))
         self.assertEqual(
-            json.loads(second.stdout)["decisione"], "ricerca",
-            "domanda diversa nella stessa area: non deve riusare il blocco",
+            json.loads(second.stdout)["decision"], "search",
+            "different question in the same area: must not reuse the block",
         )
 
-    # -- 3. tocco di una nota: cerca di nuovo --------------------------
+    # -- 3. touching a note: search again ------------------------------
 
     def test_03_touching_a_note_triggers_search(self) -> None:
         self.assertEqual(self.context().returncode, 0)
         before = self.read_state()
         note = self.memory / "cache-ttl.md"
         later = time.time() + 30
-        os.utime(note, (later, later))  # il tocco, senza cambiarne il testo
+        os.utime(note, (later, later))  # the touch, without changing the text
         result = self.context()
         self.assertEqual(result.returncode, 0, self.both(result))
         after = self.read_state()
         self.assertNotEqual(
             before.get("mtime"),
             after.get("mtime"),
-            "mtime della nota toccata non ha fatto cercare di nuovo",
+            "mtime of the touched note did not trigger a new search",
         )
         self.assertIn("booking-empty-state.md", result.stdout)
 
-    # -- 4. --json: decisione, area, blocco ----------------------------
+    # -- 4. --json: decision, area, block ------------------------------
 
     def test_04_json_has_decision_area_and_block(self) -> None:
-        result = self.context("caparra prenotazione", "--json")
+        result = self.context("booking deposit", "--json")
         self.assertEqual(result.returncode, 0, self.both(result))
         data = json.loads(result.stdout)
-        for key in ("decisione", "area", "blocco"):
-            self.assertIn(key, data, f"campo mancante nel --json: {key}")
-        self.assertIsInstance(data["blocco"], str)
-        self.assertTrue(data["blocco"].strip(), "blocco vuoto")
+        for key in ("decision", "area", "block"):
+            self.assertIn(key, data, f"missing key in --json: {key}")
+        self.assertIsInstance(data["block"], str)
+        self.assertTrue(data["block"].strip(), "empty block")
         self.assertIsInstance(data["area"], str)
-        self.assertIn("In corso", data["blocco"])
+        self.assertIn("In progress", data["block"])
 
     # -- 5. search -----------------------------------------------------
 
     def test_05_search_finds_the_word(self) -> None:
-        result = self.run_cli("search", "caparra")
+        result = self.run_cli("search", "deposit")
         self.assertEqual(result.returncode, 0, self.both(result))
-        self.assertIn("caparra", result.stdout.lower())
+        self.assertIn("deposit", result.stdout.lower())
 
     # -- 6. gate: 2, mark, 0 -------------------------------------------
 
     def test_06_gate_blocks_until_mark(self) -> None:
-        blocked = self.run_cli("gate", "--session", "prova")
+        blocked = self.run_cli("gate", "--session", "test")
         self.assertEqual(blocked.returncode, 2, self.both(blocked))
-        self.assertTrue(self.both(blocked).strip(), "il gate deve dire perche' blocca")
-        marked = self.run_cli("mark", "--session", "prova")
+        self.assertTrue(self.both(blocked).strip(), "the gate must say why it blocks")
+        marked = self.run_cli("mark", "--session", "test")
         self.assertEqual(marked.returncode, 0, self.both(marked))
-        allowed = self.run_cli("gate", "--session", "prova")
+        allowed = self.run_cli("gate", "--session", "test")
         self.assertEqual(allowed.returncode, 0, self.both(allowed))
 
-    # -- 7. cartella vuota: esce 0 e lo dice ---------------------------
+    # -- 7. empty folder: exits 0 and says so --------------------------
 
     def test_07_empty_folder_exits_zero_and_says_so(self) -> None:
-        empty = self.base / "vuota"
+        empty = self.base / "empty"
         empty.mkdir()
         self.env["MEE_KNOW_DIR"] = str(empty)
-        result = self.context("qualsiasi cosa")
+        result = self.context("anything at all")
         self.assertEqual(result.returncode, 0, self.both(result))
         out = self.both(result)
-        # La cartella vuota si legge nella porta...
-        self.assertTrue(any(word in out.lower() for word in EMPTY_WORDS), f"porta muta: {out!r}")
-        # ...e la sezione RISULTATI lo dice lei, non solo la mappa.
-        self.assertIn("--- RISULTATI", out)
-        results = out.split("--- RISULTATI", 1)[1].lower()
-        self.assertTrue(any(word in results for word in EMPTY_WORDS), f"risultati muti: {results!r}")
+        # The empty folder shows in the door...
+        self.assertTrue(any(word in out.lower() for word in EMPTY_WORDS), f"silent door: {out!r}")
+        # ...and the RESULTS section says it too, not only the map.
+        self.assertIn("--- RESULTS", out)
+        results = out.split("--- RESULTS", 1)[1].lower()
+        self.assertTrue(any(word in results for word in EMPTY_WORDS), f"silent results: {results!r}")
 
-    # -- 8. nessun percorso privato nell'output ------------------------
+    # -- 8. no private paths in the output -----------------------------
 
     def test_08_no_private_paths_in_output(self) -> None:
         calls = [
-            ("context", "caparra prenotazione"),
-            ("context", "caparra prenotazione", "--json"),
-            ("search", "caparra"),
-            ("gate", "--session", "prova"),
-            ("mark", "--session", "prova"),
+            ("context", "booking deposit"),
+            ("context", "booking deposit", "--json"),
+            ("search", "deposit"),
+            ("gate", "--session", "test"),
+            ("mark", "--session", "test"),
             ("status",),
         ]
         for args in calls:
             result = self.run_cli(*args)
             self.assertNotIn(
-                "/Users/", self.both(result), f"percorso privato in mee-know {' '.join(args)}"
+                "/Users/", self.both(result), f"private path in mee-know {' '.join(args)}"
             )
 
 

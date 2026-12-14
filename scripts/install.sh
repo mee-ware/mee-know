@@ -30,7 +30,7 @@ is_hook_file() {
 
 incomplete=0
 if [ ! -f "$repo/bin/mee-know" ]; then
-  echo "install.sh: manca bin/mee-know" >&2
+  echo "install.sh: missing bin/mee-know" >&2
   incomplete=1
 fi
 for d in $hook_dirs; do
@@ -39,12 +39,12 @@ for d in $hook_dirs; do
     [ -f "$f" ] && is_hook_file "$f" && found=1
   done
   if [ "$found" -eq 0 ]; then
-    echo "install.sh: manca $d/ (o non ha file di gancio)" >&2
+    echo "install.sh: missing $d/ (or no hook files)" >&2
     incomplete=1
   fi
 done
 if [ "$incomplete" -ne 0 ]; then
-  echo "install.sh: repo incompleto, non tocco niente." >&2
+  echo "install.sh: incomplete repo, touching nothing." >&2
   exit 1
 fi
 
@@ -60,7 +60,7 @@ install_file() {
     bak="$dest.bak-$today"
     [ -e "$bak" ] && bak="$bak-$$"
     if ! cp -p "$dest" "$bak"; then
-      echo "install.sh: backup fallito, non tocco $dest" >&2
+      echo "install.sh: backup failed, not touching $dest" >&2
       return 1
     fi
     echo "backup:    $bak"
@@ -69,7 +69,7 @@ install_file() {
   if cp -p "$src" "$dest"; then
     echo "installato: $dest"
   else
-    echo "install.sh: copia fallita: $dest" >&2
+    echo "install.sh: copy failed: $dest" >&2
     return 1
   fi
 }
@@ -96,27 +96,27 @@ copy_hooks "$repo/hooks/dsh" "$home/.dsh/plugins/mee-know" || exit 1
 # 4. What the agent still needs from a human.
 cat <<EOF
 
-Fatto. Ora mee-know deve essere trovato dai ganci.
+Done. Now the hooks must be able to find mee-know.
 
-  1. Metti la CLI nel PATH (una volta sola, nel tuo ~/.zprofile o simile):
+  1. Put the CLI on the PATH (once, in your ~/.zprofile or similar):
        export PATH="$repo/bin:\$PATH"
-     oppure, se preferisci non toccare PATH, imposta MEE_KNOW_BIN:
+     or, if you prefer not to touch PATH, set MEE_KNOW_BIN:
        export MEE_KNOW_BIN="$repo/bin/mee-know"
 
-  2. Configura la base (le variabili sono quelle del CONTRACT.md):
+  2. Configure the base (the variables are those in README.md):
        MEE_KNOW_DIR=./memory
        MEE_KNOW_STATUS=./STATUS.md
        MEE_KNOW_STATE=\$HOME/.local/state/mee-know
        MEE_KNOW_AREAS=
        MEE_KNOW_MAX_AGE_DAYS=7
 
-  3. Apri una nuova sessione dell'agente: i ganci si caricano all'avvio.
-     Claude Code e Codex vanno anche registrati sull'evento UserPromptSubmit
-     (~/.claude/settings.json e ~/.codex/hooks.json): il JSON pronto e' in
+  3. Open a new agent session: hooks load at startup.
+     Claude Code and Codex must also be registered on the UserPromptSubmit event
+     (~/.claude/settings.json and ~/.codex/hooks.json): the ready JSON is in
      "$repo/hooks/README.md".
 
-  4. Controlla tutto prima di usarlo:
+  4. Check everything before using it:
        bash "$repo/scripts/check.sh"
 
-I file di prima sono al sicuro accanto a quelli nuovi, come <file>.bak-$today.
+Old files are safe next to the new ones, as <file>.bak-$today.
 EOF

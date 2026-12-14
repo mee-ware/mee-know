@@ -1,47 +1,47 @@
-# Sicurezza
+# Security
 
-mee-know legge file markdown locali e basta. Non apre connessioni, non manda
-telemetria, non carica niente da nessuna parte.
+mee-know reads local markdown files and nothing else. It opens no connections,
+sends no telemetry, uploads nothing anywhere.
 
-## Cosa non deve stare nella memoria
+## What must never go into the memory
 
-Le note entrano nel contesto del modello, quindi finiscono nei log della
-sessione e, molto spesso, nel repository.
+Notes enter the model's context, so they end up in session logs and, very often,
+in the repository.
 
-- Niente chiavi, token o password, nemmeno scaduti.
-- Niente percorsi della macchina di chi lavora (`/Users/...`, `/home/...`).
-- Niente nomi, email, indirizzi o numeri di clienti veri: negli esempi solo
-  dati finti.
-- Niente URL privati o interni.
+- No keys, tokens or passwords, not even expired ones.
+- No paths of the machine you work on (`/Users/...`, `/home/...`).
+- No real customer names, emails, addresses or phone numbers: fake data only in
+  examples.
+- No private or internal URLs.
 
-Se una nota ti serve con un dato vero, scrivi la regola senza il dato: il
-dato sta nel sistema, non nella nota.
+If a note needs a real value, write the rule without the value: the value lives
+in the system, not in the note.
 
-## Prima di pubblicare un fork o una cartella di memoria
+## Before publishing a fork or a memory folder
 
 ```bash
 bash scripts/check.sh
 ```
 
-Lo script cerca percorsi privati, token e password e lancia le prove. Per un
-controllo in piu':
+The script searches for private paths, tokens and passwords and runs the test
+suite. For an extra check:
 
 ```bash
 gitleaks dir . --redact --no-banner
 ```
 
-Aggiungere a mano la ricerca dei soli percorsi privati:
+Manual search for private paths only:
 
 ```bash
 rg -n "/Users/|/home/|[\w.+-]+@[\w-]+\.[A-Za-z]{2,}|nvapi-|sk-[A-Za-z0-9]|ghp_|github_pat_" .
 ```
 
-Che l'albero di lavoro sia pulito non basta: se un commit vecchio contiene un
-segreto, il segreto e' ancora nella storia. In quel caso si riparte da un
-repository nuovo o si riscrive la storia prima di pubblicare.
+A clean working tree is not enough: if an old commit contains a secret, the
+secret is still in the history. In that case start from a new repository or
+rewrite the history before publishing.
 
-## Segnalare un problema
+## Reporting a problem
 
-Un problema di sicurezza si segnala in privato ai manutentori, non in una issue
-pubblica con dentro un segreto vivo. Se il segreto e' gia' pubblico, prima si
-revoca, poi si racconta.
+A security problem is reported privately to the maintainers, not in a public
+issue with a live secret inside. If the secret is already public, revoke it
+first, then tell the story.

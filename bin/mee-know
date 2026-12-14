@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""mee-know v0.2 - a proactive, grep-only knowledge base for coding agents.
+"""mee-know v1.0 - a proactive, grep-only knowledge base for coding agents.
 
 `mee-know context "<question>"` prints, before the model answers:
 
-  1. the entry door (porta d'ingresso), generated from the notes' frontmatter:
+  1. the entry door, generated from the notes' frontmatter:
      rules, areas, a map of filename / title / description, chosen area;
   2. the first two sections of the status file;
   3. grep hits from the notes, at most 6 files, with path and line.
 
-The rendered block is saved in $MEE_KNOW_STATE/dove-siamo.json, keyed by area
+The rendered block is saved in $MEE_KNOW_STATE/last-block.json, keyed by area
 and folder mtime. If both are unchanged the saved block is reused instead of
 searching again. Nothing here calls a model or the network, and `context`
 never blocks: it always exits 0.
@@ -43,11 +43,11 @@ fare deve devo anche piu molto sul sui nel nella alle allo dal dalla hai ho sia
 tra fra dopo prima dove quale quali quanto
 """.split())
 
-RULE = ("Regole: non inventare; se il fatto non e' qui, dillo; "
-        "cita il file e la data; dati dei clienti fuori.")
-STATUS_HEADER = "--- STATO (prime 2 sezioni di MEE_KNOW_STATUS) ---"
-RESULTS_HEADER = "--- RISULTATI (fino a 6 file, con percorso e riga) ---"
-DOOR_HEADER = "# mee-know \u2014 porta d'ingresso"
+RULE = ("Rules: don't invent; if the fact isn't here, say so; "
+        "cite the file and date; no customer data.")
+STATUS_HEADER = "--- STATUS (first 2 sections of MEE_KNOW_STATUS) ---"
+RESULTS_HEADER = "--- RESULTS (up to 6 files, with path and line) ---"
+DOOR_HEADER = "# mee-know \u2014 entry door"
 
 
 def _env(name: str, default: str = "") -> str:
@@ -56,9 +56,9 @@ def _env(name: str, default: str = "") -> str:
 
 
 def _carica_config() -> None:
-    """Legge ~/.config/mee-know/env (KEY=VALUE) e riempie solo le variabili non
-    gia' impostate: cosi' il comando funziona anche quando l'agente che lo
-    lancia non eredita l'ambiente (ganci lanciati da un'app gia' avviata)."""
+    """Read ~/.config/mee-know/env (KEY=VALUE) and fill only the variables not
+    already set: so the command also works when the agent running it does not
+    inherit the environment (hooks launched by an already-running app)."""
     percorso = Path(os.environ.get("MEE_KNOW_ENV_FILE") or (Path.home() / ".config" / "mee-know" / "env")).expanduser()
     try:
         righe = percorso.read_text(encoding="utf-8").splitlines()
@@ -199,12 +199,12 @@ def _result_area(matches: list[tuple[str, int, str]]) -> str:
 
 
 def _fallback_area(cached: dict) -> str:
-    """Last area from the state, else the first area, else 'generale' (never '.')."""
+    """Last area from the state, else the first area, else 'general' (never '.')."""
     areas = _areas()
     last = str(cached.get("area") or "")
     if last and last in areas:
         return last
-    return areas[0] if areas else "generale"
+    return areas[0] if areas else "general"
 
 
 def _planned_area(question: str, cached: dict) -> str:
@@ -236,13 +236,13 @@ def _map_lines() -> list[str]:
 
 
 def _door_lines(area: str) -> list[str]:
-    lines = [DOOR_HEADER, RULE, f"Aree: {_area_list()}", "Mappa:"]
+    lines = [DOOR_HEADER, RULE, f"Areas: {_area_list()}", "Map:"]
     mapped = _map_lines()
     if mapped:
         lines.extend(mapped)
     else:
-        lines.append(f"- (nessuna nota in {BASE})")
-    lines.append(f"Area: {area}. Consultata: {time.strftime('%d/%m %H:%M')}.")
+        lines.append(f"- (no notes in {BASE})")
+    lines.append(f"Area: {area}. Searched: {time.strftime('%d/%m %H:%M')}.")
     return lines
 
 
@@ -273,7 +273,7 @@ def _status_sections(text: str) -> list[str]:
 
 
 def _status_lines() -> list[str]:
-    """Empty when there is no status: the STATO block is optional."""
+    """Empty when there is no status: the STATUS block is optional."""
     if not STATUS_FILE.exists():
         return []
     sections = _status_sections(_read(STATUS_FILE))
@@ -351,10 +351,10 @@ def _results_lines(question: str, terms: list[str],
                    matches: list[tuple[str, int, str]]) -> list[str]:
     out = ["", RESULTS_HEADER, ""]
     if not terms:
-        out.append(f'nessuna parola cercabile nella domanda: "{question}"')
+        out.append(f'no searchable words in the question: "{question}"')
         return out
     if not matches:
-        out.append(f'nessun risultato per "{question}" in tutta la memoria ({BASE}).')
+        out.append(f'no results for "{question}" in the whole memory ({BASE}).')
         hint = _state_hint()
         if hint:
             out.append(hint)
@@ -374,7 +374,7 @@ def _results_lines(question: str, terms: list[str],
         if extra > 0:
             out.append(f"{rel}: (+{extra} more lines)")
     if len(order) > MAX_FILES:
-        out.append(f"({len(order)} file con risultati; mostrati i primi {MAX_FILES})")
+        out.append(f"({len(order)} files with results; first {MAX_FILES} shown)")
     return out
 
 
@@ -399,18 +399,18 @@ def _stale(cached: dict) -> bool:
     if MAX_AGE_DAYS <= 0:
         return False
     try:
-        saved = float(cached.get("salvato") or 0)
+        saved = float(cached.get("saved") or 0)
     except (TypeError, ValueError):
         return False
     return saved <= 0 or (time.time() - saved) > MAX_AGE_DAYS * 86400
 
 
 # --------------------------------------------------------------------------- #
-# State: saved block (dove-siamo.json) and per-session gate
+# State: saved block (last-block.json) and per-session gate
 # --------------------------------------------------------------------------- #
 
 def _cache_file() -> Path:
-    return STATE_DIR / "dove-siamo.json"
+    return STATE_DIR / "last-block.json"
 
 
 def _read_cache() -> dict:
@@ -424,8 +424,8 @@ def _read_cache() -> dict:
 def _write_cache(area: str, mtime: float, block: str, terms: list[str] | None = None) -> str:
     try:
         STATE_DIR.mkdir(parents=True, exist_ok=True)
-        payload = {"area": area, "mtime": mtime, "blocco": block,
-                   "terms": list(terms or []), "salvato": time.time()}
+        payload = {"area": area, "mtime": mtime, "block": block,
+                   "terms": list(terms or []), "saved": time.time()}
         target = _cache_file()
         tmp = target.with_name(target.name + ".tmp")
         tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
@@ -439,9 +439,9 @@ def _state_hint() -> str:
     if not _cache_file().exists():
         return ""
     cached = _read_cache()
-    if not cached.get("blocco"):
+    if not cached.get("block"):
         return ""
-    return f"ultimo blocco salvato: {_cache_file()} (area {cached.get('area', '?')})"
+    return f"last saved block: {_cache_file()} (area {cached.get('area', '?')})"
 
 
 def _session_name(args: argparse.Namespace) -> str:
@@ -479,7 +479,7 @@ def cmd_context(args: argparse.Namespace) -> int:
     """Never blocks, always exits 0: an agent must not hang on the knowledge base."""
     question = " ".join(args.question).strip()
     mode_json = bool(args.json)
-    area = "generale"
+    area = "general"
     mtime = 0.0
     try:
         cached = _read_cache()
@@ -488,23 +488,23 @@ def cmd_context(args: argparse.Namespace) -> int:
         files = _note_paths(".", use_areas=True)
         mtime = _folder_mtime(files)
         reused = (
-            bool(cached.get("blocco"))
+            bool(cached.get("block"))
             and cached.get("area") == planned
             and cached.get("mtime") == mtime
             and not _stale(cached)
             and _similar(terms, cached.get("terms"))
         )
         if reused:
-            block = str(cached["blocco"])
+            block = str(cached["block"])
             _set_session(_session_name(args), "ready")
             if mode_json:
                 print(json.dumps(
-                    {"decisione": "riuso", "area": planned, "blocco": block},
+                    {"decision": "reuse", "area": planned, "block": block},
                     ensure_ascii=False,
                 ))
             else:
                 print(block)
-            print(f"mee-know: area e cartella invariate, blocco riusato da {_cache_file()}",
+            print(f"mee-know: area and folder unchanged, block reused from {_cache_file()}",
                   file=sys.stderr)
             return 0
 
@@ -515,7 +515,7 @@ def cmd_context(args: argparse.Namespace) -> int:
             print(f"mee-know: cannot save state ({error})", file=sys.stderr)
         if mode_json:
             print(json.dumps(
-                {"decisione": "ricerca", "area": area, "blocco": block,
+                {"decision": "search", "area": area, "block": block,
                  "results": [{"path": r, "line": n, "text": t}
                              for r, n, t in matches]},
                 ensure_ascii=False,
@@ -525,7 +525,7 @@ def cmd_context(args: argparse.Namespace) -> int:
     except Exception as exc:  # noqa: BLE001 - never block an agent
         print(f"mee-know: cannot build context ({exc})", file=sys.stderr)
         if mode_json:
-            print(json.dumps({"decisione": "errore", "area": area, "blocco": "",
+            print(json.dumps({"decision": "error", "area": area, "block": "",
                               "error": str(exc)},
                              ensure_ascii=False))
     return 0

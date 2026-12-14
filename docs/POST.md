@@ -1,77 +1,74 @@
-# La memoria che non paga i token
+# The memory that doesn't cost tokens
 
-Ogni mattina leggo le newsletter. Una mi ha portato l'OKF, l'Open Knowledge
-Format di Google Cloud: la conoscenza autorevole in file markdown dentro git,
-niente embedding, niente similarita'. L'ho provato sul mio caso, ha funzionato,
-e da li' e' nata mee-know.
+Every morning I read the newsletters. One brought me OKF, the Open Knowledge
+Format from Google Cloud: authoritative knowledge in markdown files inside
+git, no embeddings, no similarity. I tried it on my own case, it worked, and
+mee-know was born.
 
-## Il problema: la ruota riscritta
+## The problem: the rewritten wheel
 
-Il magazzino c'era. Le note, le decisioni, i bug gia' risolti, i perché: tutto
-scritto. Eppure ogni modello ricominciava da zero. Riscriveva la ruota, spendeva
-token, e il modello dopo rifaceva lo stesso errore. Il problema non era il
-prompt: era che il magazzino non arrivava mai davanti al modello nel momento in
-cui decide.
+The warehouse was there. Notes, decisions, bugs already solved, the whys: all
+written. And yet every model started from zero. It rewrote the wheel, spent
+tokens, and the next model repeated the same mistake. The problem was not the
+prompt: it was that the warehouse never reached the model at the moment it
+decides.
 
-## L'idea: OKF + RAG
+## The idea: OKF + RAG
 
-Due memorie, non una:
+Two memories, not one:
 
-- **OKF**: le note curate, markdown con frontmatter, dentro git. Per i fatti che
-  devono essere esatti: regole, formule, procedure. L'agente legge il file
-  approvato, non fa similarita'.
-- **RAG**: il resto, sessioni, appunti, codice. Qui la similarita' serve.
+- **OKF**: the curated notes, markdown with frontmatter, inside git. For facts
+  that must be exact: rules, formulas, procedures. The agent reads the approved
+  file, it does no similarity.
+- **RAG**: everything else, sessions, notes, code. Here similarity helps.
 
-Il misto e' l'architettura: OKF per la precisione, RAG per la copertura, un
-router che sceglie. Quando il magazzino cresce, la ricerca ibrida (parole
-esatte + vettori) e' la parte veloce.
+The mix is the architecture: OKF for precision, RAG for coverage, a router
+that chooses. When the warehouse grows, hybrid search (exact words + vectors)
+is the fast part.
 
-## Come funziona
+## How it works
 
-Prima che il modello risponda, mee-know gli mette davanti tre cose: la porta
-d'ingresso (regole, aree, mappa delle note), lo stato del lavoro, e i risultati
-della ricerca. Se area, cartella e domanda non cambiano, riusa il blocco: zero
-attesa, zero token sprecati. Just in time, non precaricato. Le note stanno in
-git: ogni modifica ha una storia.
+Before the model answers, mee-know puts three things in front of it: the entry
+door (rules, areas, map of the notes), the status of the work, and the search
+results. If area, folder and question do not change, it reuses the block: zero
+wait, zero wasted tokens. Just in time, not preloaded. The notes live in git:
+every change has a history.
 
-I ganci sono quattro: Claude Code, Codex, OpenCode, DeepSeek Harness. La
-memoria e' una, i modelli sono tanti.
+The hooks are four: Claude Code, Codex, OpenCode, DeepSeek Harness. The memory
+is one, the models are many.
 
-## Il caso mio: un M2 Pro
+## My case: an M2 Pro
 
-Sul mio M2 Pro gira tutto: le note, l'embedding Qwen 0.6B (1024 dimensioni,
-poco piu' di un giga), MIMO come modello che parla, MTPLX come server locale.
-Niente API, niente abbonamento, niente dati che escono: costo zero, privacy
-totale. Il modello LLM e' opzionale: la ricerca funziona anche senza.
+Everything runs on my M2 Pro: the notes, the Qwen 0.6B embedding (1024
+dimensions, a little over a gigabyte), MiMo as the talking model, MTPLX as the
+local server. No API, no subscription, no data leaving: zero cost, full
+privacy. The LLM is optional: search works without it too.
 
-Su un Mac piu' recente c'e' piu' banda e puoi tenere modelli migliori. Ma il
-Qwen piccolo basta per tutti, e l'architettura non cambia. Un modello
-multimodale (testo + immagini) puo' leggere anche gli screenshot; il candidato
-che sto provando e' Bonsai, ma va misurato prima di dirlo in giro.
+On a newer Mac there is more bandwidth and you can keep better models. But the
+small Qwen is enough for everyone, and the architecture does not change. A
+multimodal model (text + images) can also read screenshots.
 
-## Da dove viene
+## Where it comes from
 
-Non e' roba mia: e' roba letta e provata.
+It is not mine: it is read and tested.
 
-- **OKF**, Google Cloud, giugno 2026: la conoscenza in markdown, separata dal
-  RAG.
-- **Company Brain Starter Kit** di Dileep (MIT): la porta d'ingresso, il log di
-  stato, "fonte e data", "riscrivi, non accodare". Idee, non codice.
-- **Agent Memory** (Apache-2.0) e **Qwen3-Embedding-0.6B** (Apache-2.0): il
-  pezzo semantico, quando serve.
-- **MTPLX**: il server locale su Apple Silicon.
+- **OKF**, Google Cloud, June 2026: knowledge in markdown, separate from RAG.
+- **Company Brain Starter Kit** by Dileep (MIT): the entry door, the status log,
+  "source and date", "rewrite, don't append". Ideas, not code.
+- **Agent Memory** (Apache-2.0) and **Qwen3-Embedding-0.6B** (Apache-2.0): the
+  semantic piece, when needed.
+- **MTPLX**: the local server on Apple Silicon.
 
-## Il metodo
+## The method
 
-Leggere, provare, misurare, scrivere. Ogni cosa che entra nel magazzino e'
-passata da un test con domande vere: 48 frasi, una quota tenuta da parte. Il
-trap test: tre risposte citate, due "non lo so". Se il modello inventa, la
-memoria non e' pronta.
+Read, try, measure, write. Everything that enters the warehouse passed a test
+with real questions: 48 sentences, a held-out quota. The trap test: three cited
+answers, two "I don't know". If the model invents, the memory is not ready.
 
-La tecnologia cambia in fretta; il metodo no.
+Technology changes fast; the method doesn't.
 
-## Il repo
+## The repo
 
-mee-know e' su `github.com/spectroledge/mee-know`. La guida completa, con
-l'installazione passo passo, il caso M2 Pro, i modelli locali e i costi zero, e'
-in `docs/GUIDA.md`. Il magazzino e' tuo, il motore e' sostituibile.
+mee-know is at `github.com/mee-ware/mee-know`. The complete guide, with
+step-by-step install, the M2 Pro case, local models and zero costs, is in
+`docs/TUTORIAL.md`. The warehouse is yours, the engine is replaceable.

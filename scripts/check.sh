@@ -30,7 +30,7 @@ hits=$(grep -rInE -i --binary-files=without-match \
 
 if [ -n "$hits" ]; then
   printf '%s\n' "$hits"
-  printf 'check.sh: segreti o percorsi privati trovati (righe sopra)\n' >&2
+  printf 'check.sh: secrets or private paths found (lines above)\n' >&2
   exit 1
 fi
 

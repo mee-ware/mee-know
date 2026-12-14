@@ -1,14 +1,21 @@
 # mee-know
 
-## The system
+**A local markdown knowledge base that sits in front of your model, not behind it.**
 
-mee-know is a system, not a library. It keeps your markdown notes on disk, searches them with grep in 1.0, no network and no key, and serves the matching text to the agents you already run. Hooks inside each agent inject a short block into context before the model answers.
+mee-know keeps your notes as plain markdown files on disk and, before the model
+answers, injects a short block into its context: the rules, the areas, a map of
+the notes, the current status, and the pieces of memory that match the
+question. If the area, the folder and the question haven't changed, it reuses
+the same block and doesn't search again.
+
+One knowledge base, every agent: the same block goes to Claude Code, Codex,
+OpenCode and DeepSeek Harness through four thin hooks.
 
 ```
 local markdown notes
         |
         v
-index that searches          (keyword today, local embeddings in 1.1)
+search            (keyword grep in v1.0, local embeddings in 1.1)
         |
         v
 hooks inside Claude Code, Codex, OpenCode, DeepSeek Harness
@@ -19,236 +26,239 @@ short block injected into context before the model responds
 
 <img src="assets/mee-know-icon.png" width="96" alt="mee-know">
 
-**Una knowledge base che si mette davanti al modello, non dietro.**
+Free, MIT, no API key, no network calls, one-command install. v1.0 is
+deliberately lean: Python 3.10+ standard library only for the CLI, grep for
+search. The full system — local embeddings with Qwen and a semantic Agent
+Memory index — is documented in [docs/TUTORIAL.md](docs/TUTORIAL.md) and lands
+as an optional backend in 1.1 (`MEE_KNOW_BACKEND=agentmemory`); the notes never
+change.
 
-mee-know legge una cartella di note markdown e, prima che il modello risponda,
-gli mette nel contesto tre cose: la porta d'ingresso (le regole, le aree, la
-mappa delle note), lo stato del lavoro, e i pezzi di memoria che c'entrano con
-la domanda. Se l'area e la cartella non sono cambiate, riusa lo stesso blocco e
-non rifa' la ricerca.
+## The problem
 
-Una CLI, quattro ganci, nessuna dipendenza oltre Python 3.10. Lo stesso blocco
-va a Claude Code, Codex, OpenCode e DSH: la memoria e' una, i modelli sono
-tanti. `context` lo costruisce al momento, just in time, e lo riusa finche'
-niente cambia: niente precaricamento, niente token sprecati.
+Adding a rule to `CLAUDE.md` or `AGENTS.md` is not memory: it is a suggestion
+the model can read, nod at, and ignore. You pay for it in tokens, you argue
+with the model, and the same mistake comes back next week.
 
-## Installa in un comando
+The real problem is different: the warehouse is full, but the model never opens
+it. It rewrites the wheel, burns tokens, and the next model starts from zero
+again. mee-know was built to put the warehouse in front of the model at the
+moment it decides — once, the same for every model.
 
-```bash
-git clone https://github.com/mee-ware/mee-know && cd mee-know
-./installa.sh --dry-run     # vedi cosa tocca
-./installa.sh --prova       # installa e verifica sulle note di esempio
-```
+## What it is (and isn't)
 
-Installa il comando in `~/bin` (o `~/.local/bin`) e, se trova le loro cartelle,
-i ganci di Claude Code, Codex, OpenCode e DSH. Non sovrascrive niente senza una
-`.bak`, non cancella niente, e ogni gancio e' opzionale. Poi punta le note con
-`MEE_KNOW_DIR` e lo stato con `MEE_KNOW_STATUS`.
+It is a RAG in the strict sense: it retrieves notes and puts them in context
+before the model answers. It is not a database, not a model, not a note-taking
+app. The architecture is the **OKF + RAG** mix: markdown notes are the
+authoritative part (Open Knowledge Format: approved facts live in versioned
+markdown files), retrieval is the RAG part. v1.0 does the lexical part; the
+semantic index is optional and comes later.
 
+- **Retrieval:** grep over the notes (words, not concepts), plus the entry door
+  and the status. No vectors in v1.0; the semantic index is the next step.
+- **Augmentation:** the block enters the model's context; the model generates.
+- **Just in time:** the block is built at question time, not preloaded.
+- **Git:** notes are versioned markdown files; the history is in the repo.
 
-## Il problema
-
-Aggiungere una regola a `CLAUDE.md` o `AGENTS.md` non e' memoria: e' un
-suggerimento che il modello puo' leggere, annuire e ignorare. La paghi in
-token, litighi con il modello, e lo stesso errore torna la settimana dopo.
-
-Il problema vero e' un altro: il magazzino e' pieno, ma il modello non lo apre.
-Riscrive la ruota, paga i token, e il modello dopo riparte da zero. mee-know e'
-nato cosi': mettere il magazzino davanti al modello nel momento in cui decide,
-una volta, uguale per tutti.
-
-## Niente Notion
-
-Le note sono file markdown in una cartella. Niente Notion, niente account,
-niente SaaS, niente pagine da tenere allineate: si leggono con un editor, si
-versionano con git, e la ricerca e' locale. Se un giorno il magazzino cresce
-troppo per grep, si aggiunge un indice dietro (Agent Memory con Qwen in locale,
-oppure un Postgres gratuito come Supabase, 500 MB) senza toccare le note.
-
-## Cos'e' (e cosa non e')
-
-E' un RAG, nel senso stretto: recupera le note e le mette nel contesto prima
-che il modello risponda. Non e' un database, non e' un modello, non e' un'app
-di note. L'architettura e' il misto **OKF + RAG**: le note markdown sono la
-parte autorevole (Open Knowledge Format, Google Cloud, giugno 2026), la ricerca
-e' la parte RAG. La v1.0 fa la parte lessicale; l'indice semantico e' opzionale.
-
-La guida completa — caso M2 Pro, modelli locali (Qwen, MIMO, MTPLX), costi zero
-e limiti — sta in [docs/GUIDA.md](docs/GUIDA.md).
-
-- **Recupero:** grep sulle note (parole, non concetti), piu' la porta e lo
-  stato. Niente vettori nella v1.0; l'indice semantico e' la strada dopo.
-- **Aumento:** il blocco entra nel contesto del modello; il modello genera.
-- **Just in time:** il blocco si costruisce alla domanda, non si precarica.
-- **Git:** le note sono file markdown versionati; la storia e' nel repo.
-
-## Come funziona
-
-```
-domanda utente
-     |
-     v
-gancio (Claude Code / Codex / OpenCode / DSH)
-     |
-     v
-mee-know context "<domanda>"
-     |
-     +-- porta d'ingresso   regole, aree, mappa delle note (max 20), area consultata
-     +-- stato              prime 2 sezioni di STATUS.md
-     +-- risultati          grep sulle note, fino a 6 file, con percorso e riga
-     |
-     v
-contesto del modello
-```
-
-Esempio di quello che stampa (dati finti, da `examples/`, risposta accorciata):
-
-```
-# mee-know — porta d'ingresso
-Regole: non inventare; se il fatto non e' qui, dillo; cita il file e la data; dati dei clienti fuori.
-Aree: design, prenotazioni, regole
-Mappa:
-- spazi-e-colori.md · Spazi e colori del pannello — Le due regole di layout che si sbagliano piu spesso.
-- senza-disponibilita.md · Widget prenotazioni senza disponibilita — Come si comporta il widget quando non c'e' posto in quella data.
-Area: prenotazioni. Consultata: 10/12 18:05.
-
---- STATO (prime 2 sezioni di MEE_KNOW_STATUS) ---
-
-## 2026-12-10 - Widget prenotazioni: chiuso il caso "tutto pieno"
-
-Fatto: quando la data non ha posto il widget mostra i dati scelti e la prima
-data libera, invece di una griglia vuota.
-
---- RISULTATI (fino a 6 file, con percorso e riga) ---
-
-prenotazioni/senza-disponibilita.md:9: Quando la data scelta non ha posto, il widget non deve mostrare una griglia vuota.
-prenotazioni/date-chiuse-a-mano.md:13: - Una data chiusa a mano e' una scelta, non un avanzo: si salta, senza
-regole/messaggi-di-errore-corti.md:16: Non si scrive il numero dell'errore interno da solo: se serve, va in fondo,
-```
-
-L'area e' quella che nomini nella domanda ("prenotazioni: ..."). Se non ne
-nomini nessuna, e' quella con piu' risultati trovati; se non c'e', resta
-l'ultima consultata; se non c'e' ancora stato, e' la prima area in ordine
-alfabetico, oppure `generale` se le note non sono in sottocartelle.
-
-Quattro cose da sapere:
-
-1. **La porta d'ingresso e' generata, non un file.** Il motore legge il
-   frontmatter delle note (`title`, `description`, `aliases`) e stila la mappa.
-   Non c'e' niente da tenere aggiornato a mano.
-2. **La ricerca e' grep.** Parole, non concetti. Niente LLM, niente vettori,
-   niente rete: stesso input, stesso output, e si legge cosa ha trovato.
-3. **Il riuso.** `context` salva `{area, mtime, blocco, terms}` in
-   `MEE_KNOW_STATE/dove-siamo.json`. Alla domanda dopo riusa il blocco se
-   l'area, la data di modifica della cartella e le parole della domanda sono
-   abbastanza vicine; se la domanda cambia, ricerica. Quando riusa lo dice su
-   stderr. Se tocchi una nota la data cambia e la ricerca si rifa', e lo stesso
-   succede se il blocco salvato ha piu' di `MEE_KNOW_MAX_AGE_DAYS` giorni.
-4. **Il gate e' opzionale.** Con `mee-know gate` un gancio puo' bloccare le
-   modifiche finche' l'agente non ha cercato. Il default non blocca: la porta
-   in contesto basta. `context` esegue la ricerca e segna la sessione come
-   cercata; esce sempre 0, anche su cartella vuota.
-
-## Installazione
-
-Requisiti: Python 3.10 o superiore per la CLI; nessun pacchetto da installare.
-I ganci JS (OpenCode, DSH) girano nel Node dell'agente.
+## Quickstart
 
 ```bash
-git clone https://github.com/spectroledge/mee-know.git
+git clone https://github.com/mee-ware/mee-know.git && cd mee-know
+./installa.sh --dry-run     # see what it would touch
+./installa.sh --prova       # install and self-test on the example notes
+```
+
+The installer links the command into `~/bin` (or `~/.local/bin`) and, where it
+finds their folders, the hooks of Claude Code, Codex, OpenCode and DSH. It never
+overwrites anything without a `.bak`, never deletes anything, and every hook is
+optional. Then point it at your notes:
+
+```bash
+export MEE_KNOW_DIR="$HOME/my-project/memory"
+export MEE_KNOW_STATUS="$HOME/my-project/STATUS.md"
+mee-know context "how does the widget behave when there is no space?"
+```
+
+Manual install, if you prefer:
+
+```bash
+git clone https://github.com/mee-ware/mee-know.git
 cd mee-know
 chmod +x bin/mee-know
 export PATH="$PWD/bin:$PATH"
+bash scripts/install.sh     # copies the four hooks, with backups
+bash scripts/check.sh       # audit + test suite
 ```
 
-Poi copia i ganci. Lo script li mette dove ogni agente li cerca e, se trova un
-file con lo stesso nome, prima ne fa una copia di sicurezza (`.bak-<data>`):
+Hook details and the exact JSON to register for Claude Code and Codex are in
+[hooks/README.md](hooks/README.md).
 
-```bash
-bash scripts/install.sh
+## How it works
+
+```
+user question
+     |
+     v
+hook (Claude Code / Codex / OpenCode / DSH)
+     |
+     v
+mee-know context "<question>"
+     |
+     +-- entry door   rules, areas, map of the notes (max 20), chosen area
+     +-- status       first 2 sections of STATUS.md
+     +-- results      grep over the notes, up to 6 files, with path and line
+     |
+     v
+model context
 ```
 
-Dove finiscono: `~/.claude/hooks/`, `~/.codex/hooks/`,
-`~/.config/opencode/plugin/`, `~/.dsh/plugins/mee-know/`.
+Example output (fake data, from `examples/`, shortened):
 
-Per Claude Code e Codex il file copiato va anche registrato sull'evento di
-avvio (`UserPromptSubmit`): quello e' l'unico passo che lo script non puo' fare
-al posto tuo. OpenCode e DSH caricano da soli quello che trovano nella loro
-cartella dei plugin. I percorsi esatti e i pezzi di configurazione stanno in
-`hooks/README.md`.
+```
+# mee-know — entry door
+Rules: don't invent; if the fact isn't here, say so; cite the file and date; no customer data.
+Areas: booking, design, rules
+Map:
+- no-availability.md · Booking widget with no availability — How the widget behaves when there is no space on that date.
+- closed-dates-by-hand.md · Dates closed by hand — A manually closed date is a choice, not leftover data.
+Area: booking. Searched: 14/12 08:30.
 
-Se `mee-know` non e' nel `PATH` dell'agente, si indica il percorso con
-`MEE_KNOW_BIN`.
+--- STATUS (first 2 sections of MEE_KNOW_STATUS) ---
 
-Prima di usarlo su note vere, un giro di controllo:
+## 2026-12-10 - Booking widget: "fully booked" case closed
 
-```bash
-bash scripts/check.sh
+Done: when the date has no space, the widget shows the chosen data and the
+first free date, instead of an empty grid.
+
+--- RESULTS (up to 6 files, with path and line) ---
+
+booking/no-availability.md:9: When the chosen date has no space, the widget must not show an empty grid.
+booking/closed-dates-by-hand.md:7: - A date closed by hand is a choice: skip it, without treating it as an error.
+rules/short-error-messages.md:9: - Never write the internal error code on its own: if needed, it goes at the end.
 ```
 
-## Configurazione
+The area is the one named in the question ("booking: ..."). If you name none,
+it is the area with the most results; if there are none, the last one used; if
+there has never been one, the first area alphabetically, or `general` when the
+notes are not in subfolders.
 
-Tutto con variabili d'ambiente. I valori sotto sono i default; la sola
-obbligatoria e' `MEE_KNOW_DIR` (o una cartella `memory/` nella cartella del
-progetto, che e' il default).
+Four things to know:
 
-| Variabile | Default | A cosa serve |
+1. **The entry door is generated, not a file.** The engine reads the notes'
+   frontmatter (`title`, `description`, `aliases`) and builds the map. Nothing
+   to maintain by hand.
+2. **Search is grep.** Words, not concepts. No LLM, no vectors, no network:
+   same input, same output, and you can see what it found.
+3. **Reuse.** `context` saves `{area, mtime, block, terms}` in
+   `MEE_KNOW_STATE/last-block.json`. On the next question it reuses the block
+   when the area, the folder's modification time and the question's words are
+   close enough; when the question changes, it searches again. When it reuses,
+   it says so on stderr. If you touch a note the mtime changes and the search
+   runs again, and the same happens when the saved block is older than
+   `MEE_KNOW_MAX_AGE_DAYS` days.
+4. **The gate is optional.** With `mee-know gate` a hook can block edits until
+   the agent has searched. The default does not block: the entry door in
+   context is enough. `context` runs the search and marks the session as
+   searched; it always exits 0, even on an empty folder.
+
+## Configuration
+
+Everything is environment variables. The only one you must set is
+`MEE_KNOW_DIR` (or have a `memory/` folder in the project, which is the
+default).
+
+| Variable | Default | What it does |
 | --- | --- | --- |
-| `MEE_KNOW_DIR` | `./memory` | La cartella delle note markdown. |
-| `MEE_KNOW_STATUS` | `./STATUS.md` | Il file di stato. Se il file non c'e', il blocco STATO si salta. |
-| `MEE_KNOW_STATE` | `~/.local/state/mee-know` | Dove finisce `dove-siamo.json` per il riuso, e lo stato del gate. |
-| `MEE_KNOW_AREAS` | sottocartelle con note dentro `MEE_KNOW_DIR` | La lista delle aree, separata da virgole. |
-| `MEE_KNOW_MAX_AGE_DAYS` | `7` | Un blocco salvato piu' vecchio di N giorni si butta via e la ricerca si rifa'. |
-| `MEE_KNOW_BACKEND` | `grep` | Come si cerca. In questa versione c'e' solo `grep`. |
-| `MEE_KNOW_BIN` | `mee-know` | Percorso della CLI, usato dai ganci. |
+| `MEE_KNOW_DIR` | `./memory` | The folder of markdown notes. |
+| `MEE_KNOW_STATUS` | `./STATUS.md` | The status file. If missing, the STATUS block is skipped. |
+| `MEE_KNOW_STATE` | `~/.local/state/mee-know` | Where `last-block.json` (reuse) and the gate state live. |
+| `MEE_KNOW_AREAS` | subfolders of `MEE_KNOW_DIR` that hold notes | The areas, comma-separated. |
+| `MEE_KNOW_MAX_AGE_DAYS` | `7` | A saved block older than N days is discarded and the search runs again. |
+| `MEE_KNOW_BACKEND` | `grep` | How search works. In this version only `grep`. |
+| `MEE_KNOW_BIN` | `mee-know` | Path of the CLI, used by the hooks. |
 
-Esempio:
+## Commands
 
-```bash
-export MEE_KNOW_DIR="$HOME/progetti/mio-progetto/memory"
-export MEE_KNOW_STATUS="$HOME/progetti/mio-progetto/STATUS.md"
-mee-know context "come si comporta il widget quando non c'e' posto"
-```
-
-## Comandi
-
-| Comando | Cosa fa |
+| Command | What it does |
 | --- | --- |
-| `mee-know context "<domanda>"` | Stampa porta + stato + risultati. Non blocca, esce 0. Con `--json` esce `{decisione, area, blocco, results}`. |
-| `mee-know search "<query>"` | Solo la ricerca: fino a 20 righe dai file che contengono le parole, con percorso e riga. |
-| `mee-know gate [--session S]` | Esce 2 se in questa sessione non si e' ancora cercato. Opzionale. |
-| `mee-know prompt` | Segna la sessione come "da cercare" (lo chiama il gancio a ogni messaggio). |
-| `mee-know mark` | Segna la sessione come "cercato". |
-| `mee-know status` | Riepilogo: cartella note, numero di note, aree, file di stato, cartella dello stato, gate della sessione, ultimo blocco salvato. |
+| `mee-know context "<question>"` | Prints door + status + results. Never blocks, always exits 0. With `--json` prints `{decision, area, block, results}`. |
+| `mee-know search "<query>"` | Search only: up to 20 lines from the matching files, with path and line. |
+| `mee-know gate [--session S]` | Exits 2 if this session has not searched yet. Optional. |
+| `mee-know prompt` | Marks the session as "to search" (the hook calls it on every message). |
+| `mee-know mark` | Marks the session as "searched". |
+| `mee-know status` | Summary: notes folder, note count, areas, status file, state folder, session gate, last saved block. |
 
-## Limiti onesti
+## Hooks
 
-- **Niente LLM.** mee-know non capisce la domanda: taglia parole e cerca quelle.
-  Una domanda con le parole sbagliate non trova la nota giusta. Per questo le
-  note hanno `aliases`: se la nota non si trova, quasi sempre e' colpa di un
-  alias mancante.
-- **Niente vettori in questa versione.** Non c'e' ricerca semantica, non c'e'
-  indice da costruire. E' una scelta: grep non sbaglia e non chiama nessuno.
-  Quando il magazzino cresce, il passo e' un indice dietro (Agent Memory con
-  Qwen in locale, oppure un Postgres gratuito come Supabase) senza toccare le
-  note.
-- **Niente rete.** Non chiama servizi, non manda telemetria, non manda niente
-  da nessuna parte.
-- **Il gate e' una cortesia, non una sicurezza.** Un agente che non usa il
-  gancio ignora il gate. Serve a ricordare, non a impedire.
-- **Non toglie i bug.** Toglie le modifiche fatte al buio e le ricerche
-  ripetute. Le prove restano necessarie.
-- **La memoria e' di chi la scrive.** Una nota scritta male fa rumore in ogni
-  risposta. Meglio poche note corte che un archivio.
+Four thin adapters, one job: run `mee-know context "<prompt>"` before the model
+answers and put the block in front of it. They only ever *add* context; none of
+them can block a tool call. Each is silent on failure (missing CLI, non-zero
+exit, empty output, timeout): the turn goes on exactly as it was without the
+block. Install them with `installa.sh` or `scripts/install.sh`; details in
+[hooks/README.md](hooks/README.md).
 
-## Crediti
+## The full system: embeddings and Agent Memory
 
-Nessuna dipendenza di terze parti nella v0.2: solo la libreria standard di
-Python. La lista completa, comprese le cose che la v0.1 usava e la v0.2 non
-usa piu', sta in [CREDITS.md](CREDITS.md). L'idea della porta d'ingresso e del
-log di stato viene dal Company Brain Starter Kit di Dileep (MIT); il codice e
-il motore sono nostri.
+When the warehouse grows (thousands of notes, sessions, code), an index goes
+behind the notes, without touching them:
 
-## Licenza
+- **Agent Memory** (Apache-2.0): a local memory service with semantic search on
+  `localhost:3111`.
+- **Qwen3-Embedding-0.6B** (Apache-2.0): the embedding model, 1024 dimensions,
+  a little over 1 GB, served locally by an OpenAI-compatible endpoint (MTPLX on
+  Apple Silicon, Ollama, LM Studio, or a cloud service).
+- **Supabase/Postgres** (free tier, 500 MB): the hosted alternative, with
+  pgvector and hybrid BM25 + vector search.
 
-MIT per il codice di mee-know. Le parti di altri mantengono la loro licenza.
+The rule: notes stay markdown, the index is replaceable, the LLM is optional.
+The brain is the warehouse, not the engine that searches it. The full walkthrough
+— how to serve the embeddings locally, how to run Agent Memory, how to measure
+before you trust it — is in [docs/TUTORIAL.md](docs/TUTORIAL.md).
+
+## Honest limits
+
+- **No LLM.** mee-know does not understand the question: it cuts words and
+  searches for them. A question with the wrong words does not find the right
+  note. That is why notes have `aliases`.
+- **No vectors in this version.** No semantic search, no index to build. A
+  choice: grep never hallucinates and never calls anyone. When the warehouse
+  grows, the next step is an index behind it (Agent Memory with local Qwen, or
+  a free Postgres) without touching the notes.
+- **Reuse is keyed on area + folder mtime + question similarity.** A question
+  very close to the previous one can get the previous results; touch a note or
+  change the words and it searches again.
+- **No network.** It calls no services, sends no telemetry, nothing leaves
+  anywhere.
+- **The gate is a courtesy, not a security.** An agent that does not use the
+  hook ignores the gate. It reminds, it does not prevent. And `context` does not
+  open the gate by itself: `search` or `mark` does.
+- **It does not remove bugs.** It removes blind edits and repeated searches.
+  Tests are still necessary.
+- **The memory belongs to whoever writes it.** A badly written note is noise in
+  every answer. Better a few short notes than an archive.
+- **Requirements:** the CLI needs Python 3.10+ and nothing else; the OpenCode
+  and DSH hooks are JavaScript and run in the agent's own Node runtime.
+
+## Security
+
+Notes enter the model's context, so they end up in session logs and often in the
+repository: no keys, no private machine paths, no real customer data — only
+fake examples. Run `bash scripts/check.sh` before publishing a fork or a memory
+folder. Full policy in [SECURITY.md](SECURITY.md).
+
+## Tutorial
+
+The complete guide — why it exists, the OKF + RAG architecture, install, hooks,
+the full system with Qwen embeddings and Agent Memory, how to measure — is in
+[docs/TUTORIAL.md](docs/TUTORIAL.md).
+
+## Credits
+
+v1.0 uses no third-party libraries: Python standard library only. The entry-door
+and status-log idea comes from the Company Brain Starter Kit by Dileep (MIT);
+the architecture idea from OKF (Open Knowledge Format, Google Cloud). The
+semantic backend of the full system is Agent Memory (Apache-2.0) with
+Qwen3-Embedding-0.6B (Apache-2.0). Full list in [CREDITS.md](CREDITS.md).
+
+## License
+
+MIT for the mee-know code. Third-party parts keep their own license.

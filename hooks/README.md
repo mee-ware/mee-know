@@ -125,7 +125,7 @@ Claude Code and Codex hooks read one JSON object from stdin and print one
 JSON object:
 
 ```bash
-echo '{"prompt":"caparra prenotazione"}' \
+echo '{"prompt":"booking deposit"}' \
   | MEE_KNOW_DIR=examples/memory MEE_KNOW_STATE=/tmp/mee-know-prova \
     python3 hooks/claude-code/kb-context.py
 ```

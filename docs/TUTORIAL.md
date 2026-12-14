@@ -1,0 +1,183 @@
+# mee-know — the complete tutorial
+
+This guide explains how mee-know works, why it exists, how to install it, and
+how to add the semantic layer (local Qwen embeddings + Agent Memory) when the
+warehouse grows. The v1.0 in this repo is deliberately lean: grep, zero
+dependencies. Everything else is optional and only turns on when you need it.
+
+## 1. Why it exists
+
+The warehouse was there. Notes, decisions, bugs already solved, the whys: all
+written. And yet every model started from zero: it rewrote the wheel, spent
+tokens, and the next model repeated the same mistake.
+
+The problem was never the prompt. It is that the warehouse never reaches the
+model at the moment it decides. mee-know was built to put it there: an entry
+door, the status of the work, the pieces that match the question — before the
+model answers. Once, the same for every model.
+
+The method comes from two recent ideas:
+
+- **OKF, Open Knowledge Format** (Google Cloud, June 2026): authoritative
+  knowledge lives in markdown files with frontmatter, inside git. No
+  embeddings, no similarity, no index to rebuild: the agent reads the approved
+  file and gets the exact answer.
+- **RAG** for everything else: messages, sessions, uncurated notes. Here
+  similarity helps, but alone it is not enough.
+
+The right architecture is the mix: OKF for the facts that must be exact, RAG
+for the rest, and a router that chooses. When the warehouse grows, hybrid
+search (exact words + vectors, e.g. BM25 + pgvector on Supabase) is the fast
+part.
+
+## 2. The three parts
+
+1. **The notes (OKF).** Markdown files in a folder, with `title` /
+   `description` / `aliases` frontmatter. One note per concept. Old notes are
+   never deleted: they are rewritten or marked as superseded.
+2. **The status.** A `STATUS.md` file with the most recent sections on top:
+   what was done, what remains, what is open. It is the session log the model
+   reads first.
+3. **The search.** `mee-know context "<question>"` builds the block: entry
+   door (rules, areas, map of the notes), first two sections of `STATUS.md`,
+   grep hits. If area, folder and question do not change, it reuses the block:
+   zero wait, zero wasted tokens.
+
+Everything lives in **git**: every change has a history, an author, a date.
+No Notion, no account, no SaaS.
+
+## 3. v1.0: grep, zero dependencies
+
+The CLI is Python 3.10+, standard library only. It calls no model and sends
+nothing over the network. Search is grep: words, not concepts. The right
+choice to start with: no index to build, no service to run, readable results
+(file and line).
+
+Declared limit: a question with the wrong words does not find the note. That
+is what the `aliases` frontmatter is for.
+
+## 4. Quickstart
+
+```bash
+git clone https://github.com/mee-ware/mee-know.git
+cd mee-know
+export PATH="$PWD/bin:$PATH"
+export MEE_KNOW_DIR="$PWD/examples/memory"
+export MEE_KNOW_STATUS="$PWD/examples/STATUS.md"
+mee-know context "booking with no availability"
+```
+
+Then, on your real warehouse:
+
+```bash
+export MEE_KNOW_DIR="$HOME/my-warehouse"
+export MEE_KNOW_STATUS="$HOME/my-warehouse/STATUS.md"
+mee-know context "how do we publish to Cloudflare?"
+```
+
+The hooks for the four agents:
+
+```bash
+./installa.sh --prova        # or: bash scripts/install.sh, then see hooks/README.md
+```
+
+The installer copies the hooks to `~/.claude/hooks/`, `~/.codex/hooks/`,
+`~/.config/opencode/plugin/` (v1) and `~/.config/opencode/plugins/mee-know/`
+(v2), and `~/.dsh/plugins/mee-know/`, always with a backup. For Claude Code and
+Codex the copied file must also be registered on the `UserPromptSubmit` event —
+the ready JSON is in `hooks/README.md`. Prefer `MEE_KNOW_BIN` or `bin/` on the
+PATH if you copy hooks elsewhere.
+
+The checks:
+
+```bash
+bash scripts/check.sh
+```
+
+## 5. The full system (optional): embeddings + Agent Memory
+
+When the warehouse grows (thousands of notes, sessions, code), an index goes
+behind it, without touching the notes:
+
+- **Agent Memory** (rohitg00/agentmemory, Apache-2.0): a local memory service
+  with semantic search, on `http://localhost:3111` (endpoint:
+  `/agentmemory/smart-search`). mee-know talks to it through a CLI, it does not
+  import its code — but without it, semantic search does not answer.
+- **Qwen3-Embedding-0.6B** (Apache-2.0): the embedding model, 1024 dimensions,
+  served locally by an OpenAI-compatible endpoint — in our setup MTPLX/MLX on
+  `:8000`. It weighs a little over 1 GB: it fits comfortably on an M2 Pro.
+- **MTPLX**: the local model server on Apple Silicon (chat and, in our setup,
+  embeddings). Optional: no LLM is needed for search.
+- **Supabase/Postgres** (free tier, 500 MB): the hosted alternative to the local
+  index, with pgvector and hybrid BM25 + vector search.
+
+The rule: the notes stay markdown, the index is replaceable, the LLM is
+optional. The brain is the warehouse, not the engine that searches it.
+
+In mee-know this lands as `MEE_KNOW_BACKEND=agentmemory` (arriving in 1.1):
+`grep` stays the default because it never hallucinates and never calls anyone.
+
+### Serving the embeddings locally with MTPLX
+
+MTPLX is our local server on Apple Silicon. The commands:
+
+```bash
+mtplx setup                 # prepare the model cache
+mtplx start                 # interactive setup: pick model and mode
+mtplx serve --model <id>    # OpenAI/Anthropic-compatible server
+mtplx ask "hi"              # a quick test
+```
+
+Models live in `~/.mtplx/models`. The Qwen embedding is served on an
+OpenAI-compatible endpoint (`/v1/embeddings`); in our setup it answers on
+`:8000` as `text-embedding-qwen3-embedding-0.6b`, 1024 dimensions. Without
+MTPLX, any compatible endpoint works: Ollama, LM Studio, or a cloud service.
+
+### The optional local LLM
+
+Search needs no LLM. If you want a local model to read the block and answer,
+that is fine too: in our case MiMo served by MTPLX, all on the Mac. A small
+multimodal model (text + images) can also read note screenshots. Benefits: no
+API, no subscription, no data leaving. The drawback: a small model errs more
+than a big one; that is why the memory stays the important part, and the model
+is swapped when needed.
+
+## 6. Measure, don't guess
+
+Before changing anything, test with real questions: 50 sentences taken from
+messages and commits, and a held-out quota. The measurements saved in our
+history: with vectors alone, 35 of 48 right files in the list, 30 in the top
+five; with exact words alone, 4 of 17. Hybrid is the next step, and it must be
+measured end to end, not piece by piece.
+
+The trap test: three questions with a cited answer, two where the model must
+say "I don't know". If it invents, the memory is not ready.
+
+## 7. Costs
+
+Zero. The notes, Agent Memory, the Qwen 0.6B embedding, the hooks and the
+agent all run on one Mac: no API, no subscription, nothing leaves the machine.
+The only cost is the hardware you already have. On a newer Mac (M5 Pro and up)
+there is more bandwidth and memory: you can keep a bigger embedding or a faster
+local LLM, but the small Qwen is the baseline for everyone and the architecture
+does not change.
+
+## 8. Credits
+
+- **OKF, Open Knowledge Format** — Google Cloud, June 2026: authoritative
+  knowledge in markdown inside git, separate from RAG.
+- **Company Brain Starter Kit** by Dileep (MIT): the entry door, the status log,
+  the "source and date" rule, "rewrite, don't append". Ideas, not code.
+- **Agent Memory** (Apache-2.0): the semantic backend of the full version.
+- **Qwen3-Embedding-0.6B** (Apache-2.0): the embedding.
+- **MTPLX**: the local model server on Apple Silicon.
+
+## 9. The method
+
+Every morning I read the newsletters, stop at what interests me, try it on a
+real case and measure it. If it works, it goes into the warehouse; if not, it
+stays out. That is how we got to OKF, the small Qwen, the semantics + exact
+words mix. Technology changes fast; the method doesn't: read, try, measure,
+write.
+
+The repo: `github.com/mee-ware/mee-know`.

@@ -1,22 +1,19 @@
-# Stato del progetto (esempio finto)
+# Project status (fake example)
 
-Usato dalle prove e dalla documentazione. I nomi e i numeri sono inventati.
+Used by the tests and the documentation. Names and numbers are invented.
 
-## 2026-12-10 - Widget prenotazioni: chiuso il caso "tutto pieno"
+## 2026-12-10 - Booking widget: "fully booked" case closed
 
-Fatto: quando la data non ha posto il widget mostra i dati scelti e la prima
-data libera, invece di una griglia vuota.
+Done: when the date has no space, the widget shows the chosen data and the
+first free date, instead of an empty grid.
 
-Da sapere: la regola sta in `prenotazioni/senza-disponibilita.md`.
+To know: the rule lives in `booking/no-availability.md`.
 
-Aperto: nessuna prova a schermo a 375 px.
+Open: no screen test at 375 px yet.
 
-## 2026-11-28 - Aggiunta la cartella `regole/`
+## 2026-11-28 - Added the `rules/` folder
 
-Fatto: le regole di scrittura (dati finti, messaggi corti) stanno in
-`regole/`, separate da quelle sui prodotti.
+Done: the writing rules (fake data, short messages) live in `rules/`, separate
+from product notes.
 
-Da sapere: una nota sola per regola, altrimenti la ricerca grep la trova
-confusa.
-
-Aperto: manca una nota su come si fanno le prove.
+To know: one note per rule, otherwise grep finds it muddled.
