@@ -76,6 +76,20 @@ question is about lands first with **word search 1 of 8**, with **local Qwen
 embeddings 6 of 8**. Run `scripts/misura-precisione.py` with your own
 `prove.tsv` to measure yours.
 
+## Benchmark
+
+Same model (DeepSeek), same 8 known questions, same 183 notes, 14/12/2026:
+
+| | tokens per prompt | right answers | retrieval | model time |
+| --- | --- | --- | --- | --- |
+| mee-know block | 1,816 | 7/8 | 0.25 s | 0.56 s |
+| whole note map in the prompt | 8,670 | 6/8 | - | 0.71 s |
+
+The single miss in both columns is a question where two notes answer equally
+well. The map row is what you get without a search step: every note description
+in front of the model, every time.
+
+
 ## Architecture & Local Performance
 
 mee-know runs locally on macOS, Windows and Linux with zero cloud lock-in.
