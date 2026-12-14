@@ -56,16 +56,20 @@ Search is grep by default, and becomes semantic with the local index you already
 run, Agent Memory with Qwen embeddings (`MEE_KNOW_BACKEND=agentmemory`); when
 that service is off, it falls back to grep. The notes never change either way.
 
-## The problem
+## The problem: tokens and time
 
 Adding a rule to `CLAUDE.md` or `AGENTS.md` is not memory: it is a suggestion
 the model can read, nod at, and ignore. You pay for it in tokens, you argue
-with the model, and the same mistake comes back next week.
+with the model, the clock runs, and the same mistake comes back next week.
 
 The real problem is different: the warehouse is full, but the model never opens
 it. It rewrites the wheel, burns tokens, and the next model starts from zero
 again. mee-know was built to put the warehouse in front of the model at the
 moment it decides — once, the same for every model.
+
+Measured on this warehouse (183 notes, 14/12/2026): the whole base is about
+124,000 tokens; one question gets a block of about 1,600 tokens, 1.3% of it,
+in under 0.2 seconds. Run `scripts/misura.py` to measure yours.
 
 ## What it is
 
