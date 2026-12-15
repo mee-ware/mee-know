@@ -74,6 +74,14 @@ in under 0.2 seconds. Fifty messages a day: the whole note map would cost
 about 430,000 tokens, the block about 80,000. Run `scripts/misura.py` to
 measure yours.
 
+Token math at DeepSeek API list prices (15/12/2026, 50 messages a day): the
+whole note map sends 6,402 more tokens per message than the block, about
+9.6 million tokens a month. At deepseek-flash peak ($0.30 per million input)
+that is about $2.90 a month per developer; at deepseek-v4-pro ($1.32) about
+$12.70; off-peak is half. Prompt caching lowers both rows. The bigger saving
+does not show in the token bill: the model stops re-reading your whole map and
+stops rewriting what you already decided.
+
 Accuracy, 8 known questions on this warehouse (14/12/2026): the note the
 question is about lands first with **word search 1 of 8**, with **local Qwen
 embeddings plus the notes' own aliases 8 of 8** (14/12/2026). Run `scripts/misura-precisione.py` with your own
