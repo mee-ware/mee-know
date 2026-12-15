@@ -104,6 +104,13 @@ the same answer most of the time; the one miss is a question where two notes
 answer equally well.
 
 
+## Teamwork with no subscription
+
+One git repository is the team's knowledge base. No Notion, no external
+database, no per-seat plan: clone the folder, point mee-know at it, and every
+person and every agent reads the same notes. Git already gives history, review
+and merges. The only cost is the model you already use.
+
 ## Architecture & Local Performance
 
 mee-know runs locally on macOS, Windows and Linux with zero cloud lock-in.
