@@ -184,8 +184,10 @@ The repo: `github.com/mee-ware/mee-know`.
 
 ## 10. Starting from zero: the questions we get asked
 
-**Do I need an LLM or an embedding model?** No. Version 1.0 searches for
-words. An embedding index is the step after, when the warehouse grows.
+**Do I need an LLM or an embedding model?** Your agent already is the LLM. The
+embedding model: for real use, yes. Word search alone finds the right note 1
+time out of 8 in our test; the local Qwen3 embedding model 8 times out of 8.
+mee-know runs without any model, but then expect it to miss.
 
 **Where do my notes live?** In a folder on your disk, markdown files. Nothing
 moves them, nothing uploads them.
