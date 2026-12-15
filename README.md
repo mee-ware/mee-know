@@ -259,6 +259,19 @@ default).
 | `mee-know status` | Summary: notes folder, note count, areas, status file, state folder, session gate, last saved block. |
 | `mee-know review` | Optional human review: lists notes changed since your last confirmation, with date and title. `--ok` confirms them all. Nothing is injected and nothing blocks. |
 
+## Always-on notes (trigger)
+
+A note can ask to be injected whole whenever a word shows up. Put a regex in
+the frontmatter:
+
+```
+trigger: deepseek|openrouter|max_tokens
+```
+
+When the question matches, the note's text goes into the block before the
+results, no search needed. It is for the rules you never want missed: a token
+limit, a safety rule, a "do not touch this" warning. No match, no cost.
+
 ## Optional: human review
 
 Rules change daily. `mee-know review` shows the notes written since the last time you looked (path, date, title); `mee-know review --ok` marks them as seen. It is optional: nothing is injected, nothing blocks, and the hooks never wait for a human.

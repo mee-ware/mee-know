@@ -272,6 +272,14 @@ class MeeKnowTest(unittest.TestCase):
         again = self.run_cli("review")
         self.assertIn("nothing new", again.stdout)
 
+    def test_07c_trigger_note_goes_whole(self) -> None:
+        note = self.memory / "trigger-rule.md"
+        note.write_text("---\ntitle: Model prompt rule\ntrigger: deepseek|openrouter\n---\n\nAlways read the token limit before calling an API.\n", encoding="utf-8")
+        hit = self.context("fai rivedere i testi con deepseek")
+        self.assertIn("Always read the token limit before calling an API.", hit.stdout)
+        miss = self.context("booking deposit")
+        self.assertNotIn("Always read the token limit before calling an API.", miss.stdout)
+
     def test_08_no_private_paths_in_output(self) -> None:
         calls = [
             ("context", "booking deposit"),

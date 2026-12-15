@@ -27,11 +27,12 @@ import time
 import urllib.request
 from pathlib import Path
 
-VERSION = "1.3"
+VERSION = "1.4"
 
 MAP_LIMIT = 20          # door: at most this many notes in the map
 MAX_FILES = 6           # context: at most this many files in the results
 MAX_FILE_LINES = 2      # context: matching lines shown per file
+TRIGGER_CHARS = 4000    # context: max characters of a triggered note
 MAX_SEARCH_LINES = 20   # search: at most this many lines
 LINE_LIMIT = 160        # characters kept per matching line
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build"}
@@ -464,10 +465,39 @@ def _results_lines(question: str, terms: list[str],
     return out
 
 
+def _trigger_lines(question: str) -> list[str]:
+    """Notes whose frontmatter has trigger: <regex> matching the question go
+    into the block whole, without waiting for the search."""
+    out: list[str] = []
+    for path in _note_paths("."):
+        text = _read(path)
+        if not text:
+            continue
+        meta, body = _split_frontmatter(text)
+        pattern = meta.get("trigger", "")
+        if not pattern:
+            continue
+        try:
+            if not re.search(pattern, question, re.IGNORECASE):
+                continue
+        except re.error:
+            continue
+        out.append(f"### {_rel(path)}")
+        out.append((body.strip() or text)[:TRIGGER_CHARS])
+        out.append("")
+    return out
+
+
 def _render(question: str, area: str, terms: list[str],
             matches: list[tuple[str, int, str]]) -> str:
     lines = _door_lines(area)
     lines.extend(_status_lines())
+    triggered = _trigger_lines(question)
+    if triggered:
+        lines.append("")
+        lines.append("--- TRIGGER NOTES: the whole note, matched by its trigger ---")
+        lines.append("")
+        lines.extend(triggered)
     lines.extend(_results_lines(question, terms, matches))
     return "\n".join(lines)
 
