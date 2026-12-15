@@ -106,10 +106,12 @@ answer equally well.
 
 ## Teamwork with no subscription
 
-One git repository is the team's knowledge base. No Notion, no external
-database, no per-seat plan: clone the folder, point mee-know at it, and every
-person and every agent reads the same notes. Git already gives history, review
-and merges. The only cost is the model you already use.
+One git repository is the team's knowledge base: complete and independent. No
+Notion, no external database, no per-seat plan. Clone the folder, point
+mee-know at it, and every person and every agent reads the same notes. Git
+gives history, review and merges for free; mee-know gives the search and the
+injection. Nothing leaves your machines, and the only cost is the model you
+already use.
 
 ## Architecture & Local Performance
 
