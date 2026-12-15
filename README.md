@@ -279,9 +279,13 @@ behind the notes, without touching them:
 
 - **Agent Memory** (Apache-2.0): a local memory service with semantic search on
   `localhost:3111`.
-- **Qwen3-Embedding-0.6B** (Apache-2.0): the embedding model, 1024 dimensions,
-  a little over 1 GB, served locally by an OpenAI-compatible endpoint (MTPLX on
-  Apple Silicon, Ollama, LM Studio, or a cloud service).
+- **Qwen3-Embedding-0.6B** (Apache-2.0): the embedding model we picked, 1024
+  dimensions, a little over 1 GB, served locally by an OpenAI-compatible
+  endpoint (MTPLX on Apple Silicon, Ollama, LM Studio, or a cloud service). It
+  is the pick of the moment, not a requirement: the model lives in Agent
+  Memory's config, and any other embedding model that endpoint serves (a
+  bigger Qwen, BGE, E5, a hosted one) can take its place without touching
+  mee-know or your notes.
 - **Supabase/Postgres** (free tier, 500 MB): the hosted alternative, with
   pgvector and hybrid BM25 + vector search.
 
