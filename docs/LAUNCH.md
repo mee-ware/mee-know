@@ -44,7 +44,7 @@ I'd like feedback on the hooks and on how it behaves in your setup.
 
 ## 3) Show HN
 
-**Title (73 characters):** Show HN: Mee-know, so Claude Code stops forgetting your project decisions
+**Title (75 characters):** Show HN: mee-know, so Claude Code stops forgetting your project decisions
 
 **First comment:**
 
