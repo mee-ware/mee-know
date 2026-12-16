@@ -69,7 +69,7 @@ moment it decides — once, the same for every model. It is not a tool the
 model calls: it is a hook that acts before the model decides to search.
 
 Measured on this warehouse (185 notes, 14/12/2026): the whole base is about
-124,000 tokens; one question gets a block of about 1,600 tokens, 1.3% of it,
+124,000 tokens; one question gets a block of about 800 tokens, 0.6% of it,
 in under 0.2 seconds. Fifty messages a day: the whole note map would cost
 about 430,000 tokens, the block about 80,000. Run `scripts/misura.py` to
 measure yours.
@@ -95,8 +95,8 @@ Run `scripts/misura-precisione.py` with your own
 ## Benchmark
 
 Same model (DeepSeek), same 8 known questions, same 185 notes, 14/12/2026.
-The 2,268 tokens include the instruction around the block; the block alone is
-about 1,600.
+The 2,268 tokens include the instruction around the block; at the time the
+block alone was about 1,600. After the map trim it is about 800.
 
 | | tokens per prompt | right answers | retrieval | model time |
 | --- | --- | --- | --- | --- |

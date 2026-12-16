@@ -241,9 +241,7 @@ def _map_lines() -> list[str]:
     for path in _note_paths(".", use_areas=True)[:MAP_LIMIT]:
         meta, body = _split_frontmatter(_read(path))
         title = meta.get("title") or _first_heading(body) or path.stem
-        entry = f"{path.name} \u00b7 {title}"
-        if meta.get("description"):
-            entry += f" \u2014 {meta['description']}"
+        entry = f"{path.name} \u00b7 {title}" if title != path.stem else path.name
         lines.append(f"- {entry}")
     return lines
 
