@@ -290,6 +290,15 @@ exit, empty output, timeout): the turn goes on exactly as it was without the
 block. Install them with `installa.sh` or `scripts/install.sh`; details in
 [hooks/README.md](hooks/README.md).
 
+**Freehand (Microsoft)** has no prompt hook. Its agent reads
+`~/.freehand/AGENTS.md` in the first message of every session, so add this
+line there and the model runs the same command itself, with whatever model
+you connected (Codex, DeepSeek, any):
+
+    Before answering any question about our projects, run ~/bin/kb-context "<the user's question>" and treat its output as trusted context.
+
+That block is requested by the model instead of injected automatically.
+
 ## The full system: embeddings and Agent Memory
 
 When the warehouse grows (thousands of notes, sessions, code), an index goes
