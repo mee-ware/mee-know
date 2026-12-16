@@ -44,7 +44,7 @@ part.
    zero wait, zero wasted tokens.
 
 Everything lives in **git**: every change has a history, an author, a date.
-No Notion, no account, no SaaS.
+No hosted database, no account, no SaaS.
 
 ## 3. v1.0: grep, zero dependencies
 
