@@ -27,7 +27,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-VERSION = "1.4"
+VERSION = "1.5"
 
 MAP_LIMIT = 20          # door: at most this many notes in the map
 MAX_FILES = 6           # context: at most this many files in the results
@@ -42,7 +42,7 @@ were have has had not but from into about all any can you your our their there
 here then than them they will just also more most some such only very over out
 che con per una uno gli del della dei delle come cosa quando perche sono essere
 fare deve devo anche piu molto sul sui nel nella alle allo dal dalla hai ho sia
-tra fra dopo prima dove quale quali quanto
+tra fra dopo prima dove quale quali quanto chi cui qual
 """.split())
 
 RULE = ("Rules: don't invent; if the fact isn't here, say so; "
@@ -345,7 +345,7 @@ def _semantic_files(question: str) -> list[str]:
     try:
         secret = secret_file.read_text(encoding="utf-8").strip()
     except OSError:
-        return []
+        return None
     for attempt in ([project, ""] if project else [""]):
         body_dict = {"query": question, "limit": 12}
         if attempt:
@@ -364,7 +364,7 @@ def _semantic_files(question: str) -> list[str]:
                 names.append(m.group(1))
         if names:
             return names
-    return []
+    return None
 
 
 def _note_keyword_score(terms: list[str]) -> dict[str, float]:
@@ -380,27 +380,30 @@ def _note_keyword_score(terms: list[str]) -> dict[str, float]:
         tail = body.casefold()
         score = 0.0
         for term in terms:
-            if term in head:
+            pat = r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])"
+            if re.search(pat, head):
                 score += 8.0
-            elif term in tail:
+            elif re.search(pat, tail):
                 score += 1.5
         scores[_rel(path)] = score
     return scores
 
 
-def _scan_semantic(question: str, terms: list[str]) -> tuple[list[tuple[str, int, str]], int]:
+def _scan_semantic(question: str, terms: list[str]) -> list[tuple[str, int, str]] | None:
     """Semantic ranking from the local index, fused with the words each note
     carries, so a note whose aliases are the words people type wins even when
     the embedding model ranks it sixth."""
     names = _semantic_files(question)
+    if names is None:
+        return None
     kw = _note_keyword_score(terms)
-    scored: dict[str, float] = {rel: v for rel, v in kw.items() if v > 0}
+    scored: dict[str, float] = {rel: v for rel, v in kw.items() if v >= 8.0}
     rel_by_stem = {Path(rel).stem: rel for rel in kw}
     for rank, name in enumerate(names):
         stem = name[:-3] if name.endswith(".md") else name
         rel = rel_by_stem.get(stem)
-        if rel:
-            scored[rel] = scored.get(rel, 0.0) + 10.0 / (rank + 1)
+        if rel and rel in scored:
+            scored[rel] += 10.0 / (rank + 1)
     matches: list[tuple[str, int, str]] = []
     for rel in sorted(scored, key=lambda r: (-scored[r], r)):
         path = BASE / rel
@@ -417,7 +420,7 @@ def _scan_semantic(question: str, terms: list[str]) -> tuple[list[tuple[str, int
             first = next((l for l in text.splitlines() if l.strip() and not l.startswith("---")), "")
             if first:
                 matches.append((rel, 1, _short(first)))
-    return matches, len(matches)
+    return matches
 
 
 def _folder_mtime(files: list[Path]) -> float:
@@ -507,8 +510,8 @@ def _find(question: str) -> list[tuple[str, int, str]]:
     """Matches for a question: semantic when the local index is on, else grep."""
     terms = _terms(question)
     if BACKEND in ("agentmemory", "auto"):
-        matches, _ = _scan_semantic(question, terms)
-        if matches:
+        matches = _scan_semantic(question, terms)
+        if matches is not None:
             return matches
     matches, _ = _scan(terms)
     # more distinct question words in a file, higher that file ranks

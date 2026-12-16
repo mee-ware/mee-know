@@ -84,7 +84,12 @@ stops rewriting what you already decided.
 
 Accuracy, 8 known questions on this warehouse (14/12/2026): the note the
 question is about lands first with **word search 1 of 8**, with **local Qwen
-embeddings plus the notes' own aliases 8 of 8** (14/12/2026). Run `scripts/misura-precisione.py` with your own
+embeddings plus the notes' own aliases 8 of 8** (14/12/2026). On a second, harder set (questions rewritten in colloquial words without the
+technical keywords): 5 of 8 with embeddings, 1 of 8 with words. Five questions
+outside the base return no results at all: a note needs a whole-word match in
+its metadata or text before the semantic ranking can pick it.
+
+Run `scripts/misura-precisione.py` with your own
 `prove.tsv` to measure yours.
 
 ## Benchmark
