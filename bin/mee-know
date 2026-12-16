@@ -145,10 +145,14 @@ def _note_paths(area: str = ".", use_areas: bool = True) -> list[Path]:
         if area and area != "." and (not parents or parents[0] != area):
             continue
         if _is_superseded(path):
+            _SUPERSEDED_SKIPPED.add(str(path))
             continue
         found.append(path)
     found.sort(key=lambda p: (len(p.relative_to(BASE).parts), _rel(p).lower()))
     return found
+
+
+_SUPERSEDED_SKIPPED: set[str] = set()
 
 
 def _is_superseded(path: Path) -> bool:
@@ -533,6 +537,7 @@ def _find(question: str) -> list[tuple[str, int, str]]:
 
 def _build_context(question: str, cached: dict) -> tuple[str, str, list[tuple[str, int, str]]]:
     """Search the whole memory, pick the area from the results, render the block."""
+    _SUPERSEDED_SKIPPED.clear()
     terms = _terms(question)
     matches = _find(question)
     area = _final_area(question, cached, matches)
@@ -654,6 +659,8 @@ def cmd_context(args: argparse.Namespace) -> int:
             return 0
 
         block, area, matches = _build_context(question, cached)
+        if _SUPERSEDED_SKIPPED and os.environ.get("MEE_KNOW_DEBUG"):
+            print(f"mee-know: {len(_SUPERSEDED_SKIPPED)} superseded note(s) excluded", file=sys.stderr)
         error = _write_cache(area, mtime, block, terms)
         _set_session(_session_name(args), "ready")
         if error:

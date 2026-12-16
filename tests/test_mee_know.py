@@ -293,6 +293,17 @@ class MeeKnowTest(unittest.TestCase):
         out = self.context("booking deposit")
         self.assertIn("new-rule.md", out.stdout)
         self.assertNotIn("old-rule.md", out.stdout)
+
+    def test_07e_superseded_excluded_count_in_debug(self) -> None:
+        (self.memory / "old-only.md").write_text(
+            "---\ntitle: Old deposit rule\nstatus: superseded\ndescription: old booking deposit rule\naliases: [deposit, booking]\n---\n\nThe old deposit rule.\n",
+            encoding="utf-8",
+        )
+        self.env["MEE_KNOW_DEBUG"] = "1"
+        out = self.context("booking deposit")
+        self.assertIn("superseded note(s) excluded", out.stderr)
+        self.assertIn("1 superseded", out.stderr)
+        self.assertNotIn("old-only.md", out.stdout)
     def test_08_no_private_paths_in_output(self) -> None:
         calls = [
             ("context", "booking deposit"),
