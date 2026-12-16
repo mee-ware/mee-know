@@ -33,17 +33,17 @@ against the project's own page on 2026-12-14.
   work with the block that mee-know injects. In this system the knowledge
   base and OpenMausBot are the same setup.
 
-## Engine of the optional full system (documented for 1.1 — NOT called by the v1.0 code)
+## Engine of the optional semantic backend (called by the code today)
 
-v1.0 ships with keyword `grep` only (`MEE_KNOW_BACKEND=grep`). The semantic
-layer below is the documented optional backend
-(`MEE_KNOW_BACKEND=agentmemory`, arriving in 1.1); nothing in this repository
-imports or calls it today.
+The default backend is `auto`: it asks the local Agent Memory service for its
+smart-search ranking and falls back to keyword grep when that service does not
+answer. `MEE_KNOW_BACKEND=agentmemory` forces it; `grep` skips it. mee-know
+talks to Agent Memory over its HTTP API; nothing imports its code.
 
 - **Agent Memory** — https://github.com/rohitg00/agentmemory — Apache-2.0
   (verified on the repo page). Local memory server with semantic smart-search;
-  mee-know would talk to it over its HTTP API or CLI, not by importing code.
-  Without it, the semantic search of the full system does not answer.
+  mee-know talks to it over its HTTP API, not by importing code.
+  Without it, the semantic search falls back to keyword grep.
 - **Qwen3-Embedding-0.6B** — https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
   — Apache-2.0, 1024 dimensions (as stated on the model card). Served locally
   through an OpenAI-compatible embeddings endpoint (MTPLX on Apple Silicon,
