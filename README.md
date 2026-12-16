@@ -124,7 +124,7 @@ mee-know runs locally on macOS, Windows and Linux with zero cloud lock-in.
 
 - **Instant Search:** powered by default grep, for zero-latency retrieval.
 - **Local Context:** all files stay on your system.
-- **Optional Embeddings:** supports local Qwen3 embeddings via MTPLX, without
+- **Optional Embeddings:** supports local Qwen3 embeddings via MLX (MTPLX runtime on Apple Silicon) or any OpenAI-compatible endpoint, without
   external API calls.
 
 ### Model Prerequisites - Mandatory for semantic search
