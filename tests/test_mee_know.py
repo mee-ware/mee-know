@@ -280,6 +280,19 @@ class MeeKnowTest(unittest.TestCase):
         miss = self.context("booking deposit")
         self.assertNotIn("Always read the token limit before calling an API.", miss.stdout)
 
+
+    def test_07d_superseded_note_stays_out(self) -> None:
+        (self.memory / "old-rule.md").write_text(
+            "---\ntitle: Old deposit rule\nstatus: superseded\ndescription: old booking deposit rule\naliases: [deposit, booking]\n---\n\nThe old deposit rule says one thing.\n",
+            encoding="utf-8",
+        )
+        (self.memory / "new-rule.md").write_text(
+            "---\ntitle: New deposit rule\ndescription: new booking deposit rule\naliases: [deposit, booking]\n---\n\nThe new deposit rule says another thing.\n",
+            encoding="utf-8",
+        )
+        out = self.context("booking deposit")
+        self.assertIn("new-rule.md", out.stdout)
+        self.assertNotIn("old-rule.md", out.stdout)
     def test_08_no_private_paths_in_output(self) -> None:
         calls = [
             ("context", "booking deposit"),

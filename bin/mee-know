@@ -144,9 +144,20 @@ def _note_paths(area: str = ".", use_areas: bool = True) -> list[Path]:
             continue
         if area and area != "." and (not parents or parents[0] != area):
             continue
+        if _is_superseded(path):
+            continue
         found.append(path)
     found.sort(key=lambda p: (len(p.relative_to(BASE).parts), _rel(p).lower()))
     return found
+
+
+def _is_superseded(path: Path) -> bool:
+    """A note marked status: superseded stays out of search, map and triggers."""
+    text = _read(path)
+    if not text:
+        return False
+    meta, _ = _split_frontmatter(text)
+    return meta.get("status", "").strip().casefold() in ("superseded", "obsoleta", "obsoleto")
 
 
 def _split_frontmatter(text: str) -> tuple[dict[str, str], str]:
