@@ -47,7 +47,7 @@ tra fra dopo prima dove quale quali quanto chi cui qual
 
 RULE = ("Rules: don't invent; if the fact isn't here, say so; "
         "cite the file and date; no customer data.")
-STATUS_HEADER = "--- STATUS (first 2 sections of MEE_KNOW_STATUS) ---"
+STATUS_HEADER = "--- STATUS (recent sections of MEE_KNOW_STATUS, with the asked area) ---"
 RESULTS_HEADER = "--- RESULTS (up to 6 files, with path and line) ---"
 DOOR_HEADER = "# mee-know \u2014 entry door"
 
@@ -287,13 +287,22 @@ def _status_sections(text: str) -> list[str]:
     return [s for s in sections if s][:2]
 
 
-def _status_lines() -> list[str]:
-    """Empty when there is no status: the STATUS block is optional."""
+def _status_lines(area: str = "") -> list[str]:
+    """Empty when there is no status: the STATUS block is optional.
+    The first two sections (today), plus the latest section naming the asked area."""
     if not STATUS_FILE.exists():
         return []
-    sections = _status_sections(_read(STATUS_FILE))
+    text = _read(STATUS_FILE)
+    sections = _status_sections(text)
     if not sections:
         return []
+    if area:
+        all_parts = [p.strip() for p in re.split(r"(?m)^(?=#)", text) if p.strip()]
+        for part in all_parts:
+            head = part.splitlines()[0].lower()
+            if area.lower() in head and part not in sections:
+                sections.append(part[:1500])
+                break
     out = ["", STATUS_HEADER, ""]
     out.append(sections[0])
     for section in sections[1:]:
@@ -507,7 +516,7 @@ def _trigger_lines(question: str) -> list[str]:
 def _render(question: str, area: str, terms: list[str],
             matches: list[tuple[str, int, str]]) -> str:
     lines = _door_lines(area)
-    lines.extend(_status_lines())
+    lines.extend(_status_lines(area))
     triggered = _trigger_lines(question)
     if triggered:
         lines.append("")

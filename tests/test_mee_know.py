@@ -155,6 +155,19 @@ class MeeKnowTest(unittest.TestCase):
         self.assertIn("RESULTS", out)
         self.assertIn("booking-empty-state.md", out)
 
+    # -- 1b. the status also carries the latest section of the asked area --
+
+    def test_01b_status_includes_asked_area_section(self) -> None:
+        area_dir = self.memory / "payments"
+        area_dir.mkdir()
+        (area_dir / "refunds.md").write_text(NOTE_PAYMENTS, encoding="utf-8")
+        self.status.write_text(
+            STATUS + "\n## 2026-12-09 - payments\n\n- PAYMENTS-STATUS-LINE\n",
+            encoding="utf-8",
+        )
+        out = self.context("payments refunds").stdout
+        self.assertIn("PAYMENTS-STATUS-LINE", out)
+
     # -- 2. second call: same block ------------------------------------
 
     def test_02_second_call_reuses_the_block(self) -> None:
