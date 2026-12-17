@@ -140,10 +140,11 @@ def _note_paths(area: str = ".", use_areas: bool = True) -> list[Path]:
         parents = rel.parts[:-1]
         if any(part in SKIP_DIRS or part.startswith(".") for part in parents):
             continue
-        if use_areas and AREAS and (not parents or parents[0] not in AREAS):
+        if use_areas and AREAS and parents and parents[0] not in AREAS:
             continue
         if area and area != "." and (not parents or parents[0] != area):
-            continue
+            if (BASE / area).is_dir():
+                continue
         if _is_superseded(path):
             _SUPERSEDED_SKIPPED.add(str(path))
             continue

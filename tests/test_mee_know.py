@@ -98,6 +98,7 @@ class MeeKnowTest(unittest.TestCase):
             MEE_KNOW_STATUS=str(self.status),
             MEE_KNOW_STATE=str(self.state),
             MEE_KNOW_BACKEND="grep",
+            MEE_KNOW_ENV_FILE=str(base / "nessun-env"),
         )
 
     def tearDown(self) -> None:
