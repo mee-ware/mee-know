@@ -31,6 +31,7 @@ import unicodedata
 import time
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 VERSION = "1.5"
 
@@ -376,9 +377,81 @@ def _scan(terms: list[str], area: str = ".") -> tuple[list[tuple[str, int, str]]
 
 
 
-def _semantic_files(question: str) -> list[str]:
-    """Rank notes through the local Agent Memory service (no network, no key).
-    Returns note file names in order; empty list when the service is off."""
+def _embed(texts: list[str]) -> list[list[float]] | None:
+    """Embedding col modello locale (MTPLX, 127.0.0.1:8000): ~55 ms a domanda."""
+    url = os.environ.get("MEE_KNOW_EMBED_URL", "http://127.0.0.1:8000/v1/embeddings")
+    model = os.environ.get("MEE_KNOW_EMBED_MODEL", "text-embedding-qwen3-embedding-0.6b")
+    key = os.environ.get("MEE_KNOW_EMBED_KEY", "mtplx")
+    try:
+        body = json.dumps({"model": model, "input": texts}).encode("utf-8")
+        req = urllib.request.Request(url, body, {"Content-Type": "application/json",
+                                                 "Authorization": "Bearer " + key})
+        data = json.load(urllib.request.urlopen(req, timeout=60))
+        return [row["embedding"] for row in data.get("data", [])]
+    except Exception:
+        return None
+
+
+def _note_vectors() -> tuple[list[str], Any] | None:
+    """Vettori delle note, salvati accanto allo stato e rifatti solo quando una
+    nota cambia (come l'indice delle parole)."""
+    try:
+        import numpy as np
+    except Exception:
+        return None
+    files = _note_paths(".")
+    stamp = _folder_mtime(files)
+    target = STATE_DIR / "note-vectors.npz"
+    try:
+        saved = np.load(target, allow_pickle=True)
+        rels = list(saved["rels"])
+        if saved["stamp"] == stamp and len(rels) == len(files):
+            return rels, saved["vecs"]
+    except Exception:
+        pass
+    acc = []
+    out_rels = []
+    for path in files:
+        text = _read(path)
+        if not text:
+            continue
+        out_rels.append(_rel(path))
+        acc.append(text[:6000])
+    built = []
+    for i in range(0, len(acc), 16):
+        got = _embed(acc[i:i + 16])
+        if got is None:
+            return None
+        built.extend(got)
+    v = np.asarray(built, dtype="float32")
+    v /= (np.linalg.norm(v, axis=1, keepdims=True) + 1e-9)
+    try:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_name(target.name + ".tmp.npz")
+        np.savez(tmp, rels=np.array(out_rels, dtype=object), vecs=v, stamp=stamp)
+        os.replace(tmp, target)
+    except OSError:
+        pass
+    return out_rels, v
+
+
+def _semantic_files(question: str) -> list[str] | None:
+    """Classifica delle note per significato, in casa: embedding diretto col
+    modello locale e vettori salvati (~55 ms). Se non si puo', ripiega sul
+    vecchio servizio Agent Memory via HTTP (~180 ms)."""
+    vec = _note_vectors()
+    q = _embed([question])
+    if vec is not None and q:
+        try:
+            import numpy as np
+            rels, mat = vec
+            qv = np.asarray(q[0], dtype="float32")
+            qv /= (np.linalg.norm(qv) + 1e-9)
+            sim = mat @ qv
+            order = np.argsort(-sim)[:12]
+            return [rels[i] for i in order]
+        except Exception:
+            pass
     secret_file = Path(os.environ.get("MEE_KNOW_SECRET") or "~/.agentmemory/secret").expanduser()
     url = os.environ.get("MEE_KNOW_AGENTMEMORY_URL", "http://localhost:3111/agentmemory/smart-search")
     project = os.environ.get("MEE_KNOW_PROJECT", "regole-memorie").strip()
