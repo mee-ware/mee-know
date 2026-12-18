@@ -77,6 +77,13 @@ talks to Agent Memory over its HTTP API; nothing imports its code.
 - These same hooks are what **OpenMausBot**'s bots run with — see the section
   above.
 
+## Inspiration
+
+- **Engram** by beelito — https://github.com/beelito/engram-mind (MIT). The
+  saved word index, rebuilt only when a note changes, and the idea of a small
+  recalled block were taken from its measured approach. Its README and site
+  gave the benchmark we ran on our own notes.
+
 ## License
 
 MIT for the mee-know code. Every project listed above keeps its own license
