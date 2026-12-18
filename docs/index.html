@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>mee-know: measured against Engram on the same notes</title>
+<style>
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;max-width:820px;margin:2rem auto;padding:0 1rem;line-height:1.5;color:#1a1a1a;background:#fff}
+h1{font-size:1.7rem;margin-bottom:.2rem}h2{margin-top:2rem;font-size:1.15rem}
+table{border-collapse:collapse;width:100%;margin:.6rem 0 1rem}
+th,td{border:1px solid #ccc;padding:.35rem .5rem;text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{background:#f3f3f3}
+small{color:#555}
+code{background:#f3f3f3;padding:0 .25rem}
+</style></head><body>
+<h1>mee-know, measured on the same notes as Engram</h1>
+<p><small>18 December 2026. 185 markdown notes, 112 paraphrased questions in Italian written by an LLM, plus 8 questions worded like the notes. "Top-k" = the expected note is among the first k results.</small></p>
+
+<h2>Retrieval (112 paraphrased questions)</h2>
+<table>
+<tr><th>method</th><th>top-1</th><th>top-6</th><th>top-40</th><th>ms per question</th></tr>
+<tr><td>Engram, words only</td><td>30</td><td>52</td><td>84</td><td>2.5</td></tr>
+<tr><td>Engram + meaning (bge-small)</td><td>37</td><td>62</td><td>89</td><td>12.6</td></tr>
+<tr><td>mee-know, words only (BM25)</td><td>31</td><td>55</td><td>83</td><td>19</td></tr>
+<tr><td>mee-know + meaning (Qwen3-Embedding 0.6B)</td><td>58</td><td>87</td><td>104</td><td>114</td></tr>
+</table>
+<p>On the 8 questions worded like the notes, mee-know gets 8/8 at top-1.</p>
+
+<h2>Cost of the block sent to the model</h2>
+<table>
+<tr><th>version</th><th>average tokens per question</th></tr>
+<tr><td>18 Dec, start</td><td>2,687</td></tr>
+<tr><td>first 3 notes with a line, rest titles only</td><td>1,165</td></tr>
+<tr><td>plus: note map only when nothing is found, shorter status</td><td>746</td></tr>
+</table>
+<p>Engram sends about 510 tokens for 8 notes and about 2,800 for 40 notes.</p>
+
+<h2>Embedding models we tried (plus our word search and fusion)</h2>
+<table>
+<tr><th>embedding model</th><th>ms per question</th><th>top-1</th><th>top-6</th><th>top-40</th></tr>
+<tr><td>bge-small-en-v1.5 (what Engram uses)</td><td>9</td><td>33</td><td>63</td><td>89</td></tr>
+<tr><td>multilingual-e5-small</td><td>12</td><td>45</td><td>74</td><td>92</td></tr>
+<tr><td>EmbeddingGemma 2 (GGUF, llama.cpp, raw ranking)</td><td>98</td><td>46</td><td>90</td><td>110</td></tr>
+<tr><td>Qwen3-Embedding 0.6B (ours)</td><td>67</td><td>58</td><td>87</td><td>104</td></tr>
+</table>
+<p>We kept Qwen 0.6B: a few tens of milliseconds a question buy a large accuracy gain.</p>
+
+<h2>What changed on 18 December</h2>
+<ul>
+<li>Word search is real BM25 (k1 1.2, b 0.75, idf) with a bonus for words in name, description and aliases.</li>
+<li>A saved word index next to the notes, rebuilt only when a note changes (like Engram).</li>
+<li>Note vectors are stored locally and the embedding is computed here, no HTTP search service.</li>
+<li>The block was cut from 2,687 to 746 tokens: top 3 notes with a text line, the next 37 with name only; the note map only when nothing is found; shorter status.</li>
+</ul>
+<p><small>Search time per question went from 425 ms to 114 ms. Full tables and raw numbers on request.</small></p>
+<p><a href="https://github.com/mee-ware/mee-know">mee-know on GitHub</a></p>
+</body></html>
