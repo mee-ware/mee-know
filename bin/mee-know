@@ -33,7 +33,7 @@ VERSION = "1.5"
 
 MAP_LIMIT = 20          # door: at most this many notes in the map
 MAX_FILES = 40           # context: at most this many files in the results
-MAX_FILE_LINES = 2      # context: matching lines shown per file
+MAX_FILE_LINES = 1      # context: matching lines shown per file
 TRIGGER_CHARS = 4000    # context: max characters of a triggered note
 MAX_SEARCH_LINES = 20   # search: at most this many lines
 LINE_LIMIT = 160        # characters kept per matching line
