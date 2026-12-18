@@ -224,12 +224,12 @@ def _result_area(matches: list[tuple[str, int, str]]) -> str:
 
 
 def _fallback_area(cached: dict) -> str:
-    """Last area from the state, else the first area, else 'general' (never '.')."""
+    """Last area from the same chat, else 'general' (never an area of another chat)."""
     areas = _areas()
     last = str(cached.get("area") or "")
     if last and last in areas:
         return last
-    return areas[0] if areas else "general"
+    return "general"
 
 
 def _planned_area(question: str, cached: dict) -> str:
@@ -777,11 +777,12 @@ def _read_cache() -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def _write_cache(area: str, mtime: float, block: str, terms: list[str] | None = None) -> str:
+def _write_cache(area: str, mtime: float, block: str, terms: list[str] | None = None,
+                 session: str = "default") -> str:
     try:
         STATE_DIR.mkdir(parents=True, exist_ok=True)
         payload = {"area": area, "mtime": mtime, "block": block,
-                   "terms": list(terms or []), "saved": time.time()}
+                   "terms": list(terms or []), "session": session, "saved": time.time()}
         target = _cache_file()
         tmp = target.with_name(target.name + ".tmp")
         tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
@@ -838,7 +839,12 @@ def cmd_context(args: argparse.Namespace) -> int:
     area = "general"
     mtime = 0.0
     try:
+        session = _session_name(args)
         cached = _read_cache()
+        # Every chat has its own saved block: area and words from another chat
+        # must not leak into this one (18/12/2026).
+        if cached.get("session", "default") != session:
+            cached = {}
         terms = _terms(question)
         planned = _planned_area(question, cached)
         files = _note_paths(".", use_areas=True)
@@ -867,7 +873,7 @@ def cmd_context(args: argparse.Namespace) -> int:
         block, area, matches = _build_context(question, cached)
         if _SUPERSEDED_SKIPPED and os.environ.get("MEE_KNOW_DEBUG"):
             print(f"mee-know: {len(_SUPERSEDED_SKIPPED)} superseded note(s) excluded", file=sys.stderr)
-        error = _write_cache(area, mtime, block, terms)
+        error = _write_cache(area, mtime, block, terms, session)
         _set_session(_session_name(args), "ready")
         if error:
             print(f"mee-know: cannot save state ({error})", file=sys.stderr)
