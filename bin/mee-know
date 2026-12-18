@@ -19,6 +19,9 @@ The gate state is one JSON file per session in $MEE_KNOW_STATE.
 from __future__ import annotations
 
 import argparse
+import bisect
+import pickle
+from collections import Counter
 import json
 import os
 import re
@@ -556,15 +559,24 @@ def _fold(text: str) -> str:
     return "".join(c for c in t if not unicodedata.combining(c))
 
 
-def _word_rank(terms: list[str]) -> list[tuple[str, int, str]]:
-    """BM25 classico sulle note (k1 1.2, b 0.75, idf): satura le ripetizioni e
-    normalizza per lunghezza, e in piu' da' un bonus alle parole in name,
-    description e alias. 18/12/2026: prima 25/112, ora 31/112 al primo posto
-    e 43 -> 61 tra le prime 6 sulle 112 domande riscritte."""
-    if not terms:
-        return []
-    docs: list[tuple[str, str, list[str], list[str]]] = []
-    for path in _note_paths("."):
+def _word_index() -> dict:
+    """Indice delle parole salvato accanto allo stato, come fa Engram: si
+    rifa' solo quando una nota cambia. Prima ogni domanda rileggeva e
+    ritokenizzava tutte le note (154 ms)."""
+    files = _note_paths(".")
+    stamp = _folder_mtime(files)
+    target = STATE_DIR / "word-index.pkl"
+    try:
+        with open(target, "rb") as fh:
+            saved = pickle.load(fh)
+        if saved.get("stamp") == stamp and saved.get("n") == len(files):
+            return saved
+    except Exception:
+        pass
+    docs = []
+    inv: dict[str, dict[int, int]] = {}
+    htok = []
+    for path in files:
         text = _read(path)
         if not text:
             continue
@@ -572,33 +584,62 @@ def _word_rank(terms: list[str]) -> list[tuple[str, int, str]]:
         head_text = " ".join(str(v) for v in meta.values()) if meta else (
             body.splitlines()[0] if body.splitlines() else "")
         toks = re.findall(r"[a-z0-9]+", _fold(text))
-        htok = re.findall(r"[a-z0-9]+", _fold(head_text))
-        docs.append((_rel(path), text, toks, htok))
+        i = len(docs)
+        docs.append((_rel(path), text, len(toks)))
+        for tok, c in Counter(toks).items():
+            inv.setdefault(tok, {})[i] = c
+        htok.append(frozenset(re.findall(r"[a-z0-9]+", _fold(head_text))))
+    n = len(docs)
+    avg = (sum(d[2] for d in docs) / n) if n else 1.0
+    saved = {"stamp": stamp, "n": len(files), "docs": docs, "inv": inv,
+             "htok": htok, "avg": avg, "tokens": sorted(inv)}
+    try:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_name(target.name + ".tmp")
+        with open(tmp, "wb") as fh:
+            pickle.dump(saved, fh)
+        os.replace(tmp, target)
+    except OSError:
+        pass
+    return saved
+
+
+def _word_rank(terms: list[str]) -> list[tuple[str, int, str]]:
+    """BM25 classico sulle note (k1 1.2, b 0.75, idf): satura le ripetizioni e
+    normalizza per lunghezza, e in piu' da' un bonus alle parole in name,
+    description e alias. Usa l'indice salvato: pochi millisecondi per domanda."""
+    if not terms:
+        return []
+    idx = _word_index()
+    docs = idx["docs"]
     n = len(docs)
     if not n:
         return []
-    avg = (sum(len(d[2]) for d in docs) / n) or 1.0
+    inv = idx["inv"]
+    tokens = idx["tokens"]
+    htok = idx["htok"]
+    avg = idx["avg"] or 1.0
     k1, b = 1.2, 0.75
-    df: dict[str, int] = {}
+    score = [0.0] * n
     for term in terms:
         w = _fold(term)
-        df[term] = sum(1 for _r, _x, toks, _h in docs
-                       if any(tok.startswith(w) for tok in toks))
-    scored = []
-    for rel, text, toks, htok in docs:
-        dl = len(toks) or 1
-        sc = 0.0
-        for term in terms:
-            w = _fold(term)
-            tf = sum(1 for tok in toks if tok.startswith(w))
-            if not tf:
-                continue
-            idf = math.log(1.0 + (n - df[term] + 0.5) / (df[term] + 0.5))
-            sc += idf * (tf * (k1 + 1.0)) / (tf + k1 * (1.0 - b + b * dl / avg))
-            if any(tok.startswith(w) for tok in htok):
-                sc += 2.0 * idf
-        if sc > 0:
-            scored.append((sc, rel, text))
+        i = bisect.bisect_left(tokens, w)
+        hits: dict[int, int] = {}
+        while i < len(tokens) and tokens[i].startswith(w):
+            for di, c in inv[tokens[i]].items():
+                hits[di] = hits.get(di, 0) + c
+            i += 1
+        if not hits:
+            continue
+        df = len(hits)
+        idf = math.log(1.0 + (n - df + 0.5) / (df + 0.5))
+        for di, tf in hits.items():
+            dl = docs[di][2] or 1
+            score[di] += idf * (tf * (k1 + 1.0)) / (tf + k1 * (1.0 - b + b * dl / avg))
+        for di in range(n):
+            if any(t.startswith(w) for t in htok[di]):
+                score[di] += 2.0 * idf
+    scored = [(score[i], docs[i][0], docs[i][1]) for i in range(n) if score[i] > 0]
     scored.sort(key=lambda x: (-x[0], x[1]))
     out = []
     for _sc, rel, text in scored:
