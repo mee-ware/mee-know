@@ -1,5 +1,7 @@
 # mee-know
 
+<img src="docs/mee-know-icon.png" width="96" alt="mee-know icon">
+
 **Proactive: your notes reach the model before it answers, on every message, on every agent.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
