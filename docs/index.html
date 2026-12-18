@@ -90,8 +90,27 @@ a{color:var(--acc)}
 </ul>
 <p class="note">Search time per question went from 425 ms to 114 ms.</p>
 
+<h2>Where this started: Agent Memory and Dileep's kit</h2>
+<p>The first version of mee-know searched with plain grep and an HTTP embedding service called Agent Memory. On 14 December we compared it with the Company Brain Starter Kit shared by Dileep (u/Dileep): the same 8 questions, the same 183 notes, the same model answering (DeepSeek chat, temperature 0).</p>
+<table>
+<tr><th>setup</th><th>right note</th><th>average prompt tokens</th><th>model time</th><th>local prep</th></tr>
+<tr><td>mee-know, grep only</td><td>1/8</td><td>1,816</td><td>0.56 s</td><td>0.25 s</td></tr>
+<tr><td class="best">mee-know, own local search (Qwen)</td><td class="best">8/8</td><td>1,816</td><td>0.56 s</td><td>0.25 s</td></tr>
+<tr><td>Dileep's kit (whole note map + model picks)</td><td>6/8</td><td>8,670</td><td>0.71 s</td><td>-</td></tr>
+</table>
+<p class="note">Dileep's kit hands the model the whole map of notes (8,670 tokens) and lets it choose: the same accuracy, almost five times the prompt. The real difference is the design: his kit is an instruction the model can ignore; mee-know enters through a hook on every message, so the notes are already there before the model answers.</p>
+
+<h2>How the search got here</h2>
+<ul>
+<li>Words first: BM25 with a bonus for words in the name, description and aliases. 8/8 on 8 questions worded like the note; 31/112 top-1 on paraphrased questions.</li>
+<li>Meaning second: Qwen3-Embedding 0.6B, fused with the word score. 58/112 top-1, 87 top-6, 104 top-40, against 37/62/89 for Engram with bge-small.</li>
+<li>We tried smaller or bigger embeddings (bge-small, multilingual-e5-small, EmbeddingGemma 2 via llama.cpp) and kept Qwen 0.6B: a few tens of milliseconds buy a large accuracy gain.</li>
+<li>We tried a cross-encoder reranker (bge-reranker-v2-m3, int8): 8/8 on the 8 questions worded like the note, but only 3/8 on paraphrased ones and 5-6 seconds per question, so we dropped it.</li>
+<li>We checked web advice too: Google AI Mode and Perplexity (asked in a browser) both suggested EmbeddingGemma 2 plus a mmarco MiniLM reranker. On our own notes the measured winner was Qwen 0.6B.</li>
+</ul>
+
 <h2>Thanks</h2>
-<p class="note">Engram by beelito (<a href="https://github.com/beelito/engram-mind">beelito/engram-mind</a>, MIT) was the inspiration for the saved word index and the compact recalled block, and its README gave the benchmark we ran on our own notes.</p>
+<p class="note">Engram by beelito (<a href="https://github.com/beelito/engram-mind">beelito/engram-mind</a>, MIT) was the inspiration for the saved word index and the compact recalled block, and its README gave the benchmark we ran on our own notes. The earlier benchmark against a plain note map came from Dileep's Company Brain Starter Kit, and Agent Memory was the first place our meaning search was tried.</p>
 
 <p><a href="https://github.com/mee-ware/mee-know">mee-know on GitHub</a></p>
 </main>
