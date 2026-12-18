@@ -76,10 +76,10 @@ a{color:var(--acc)}
 <tr><th>embedding model</th><th>ms/question</th><th>top-1</th><th>top-6</th><th>top-40</th></tr>
 <tr><td>bge-small-en-v1.5 (what Engram uses)</td><td>9</td><td>33</td><td>63</td><td>89</td></tr>
 <tr><td>multilingual-e5-small</td><td>12</td><td>45</td><td>74</td><td>92</td></tr>
-<tr><td>EmbeddingGemma 2 (GGUF, llama.cpp, raw ranking)</td><td>98</td><td>46</td><td>90</td><td>110</td></tr>
+<tr><td>EmbeddingGemma 2 (GGUF, llama.cpp, its prompt format, pure search)</td><td>102</td><td>56</td><td>95</td><td>111</td></tr>
 <tr><td class="best">Qwen3-Embedding 0.6B (ours)</td><td>67</td><td class="best">58</td><td>87</td><td>104</td></tr>
 </table>
-<p class="note">We kept Qwen 0.6B: a few tens of milliseconds a question buy a large accuracy gain.</p>
+<p class="note">Pure search means ranking all notes by the embedding alone, as the model card intends (EmbeddingGemma gets its query/document prompt). Pure: Qwen 56/93/108 at 57 ms, Gemma 56/95/111 at 102 ms. Inside our fusion (words + embedding): Gemma 54/70/93, Qwen 58/87/104; with the fusion weights tuned on the same 112 questions both reach about 56/94-97/108. Essentially tied, and Qwen asks half the time, so we kept Qwen 0.6B.</p>
 
 <h2>What changed on 18 December</h2>
 <ul>
