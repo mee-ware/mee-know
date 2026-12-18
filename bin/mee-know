@@ -254,13 +254,16 @@ def _map_lines() -> list[str]:
     return lines
 
 
-def _door_lines(area: str) -> list[str]:
-    lines = [DOOR_HEADER, RULE, f"Areas: {_area_list()}", "Map:"]
-    mapped = _map_lines()
-    if mapped:
-        lines.extend(mapped)
-    else:
-        lines.append(f"- (no notes in {BASE})")
+def _door_lines(area: str, with_map: bool = True) -> list[str]:
+    """La porta: regole, aree e (solo se la ricerca non ha trovato nulla) la mappa."""
+    lines = [DOOR_HEADER, RULE, f"Areas: {_area_list()}"]
+    if with_map:
+        lines.append("Map:")
+        mapped = _map_lines()
+        if mapped:
+            lines.extend(mapped)
+        else:
+            lines.append(f"- (no notes in {BASE})")
     lines.append(f"Area: {area}. Searched: {time.strftime('%d/%m %H:%M')}.")
     return lines
 
@@ -307,10 +310,18 @@ def _status_lines(area: str = "") -> list[str]:
             if area.lower() in head and part not in sections:
                 sections.append(part[:1500])
                 break
+    def _corta(sec: str, limite: int = 350) -> str:
+        sec = sec.strip()
+        if len(sec) <= limite:
+            return sec
+        cut = sec[:limite]
+        p = cut.rfind('. ')
+        cut = cut[:p + 1] if p > limite // 2 else cut
+        return cut.rstrip() + " [...]"
     out = ["", STATUS_HEADER, ""]
-    out.append(sections[0])
+    out.append(_corta(sections[0]))
     for section in sections[1:]:
-        out.extend(["", section])
+        out.extend(["", _corta(section)])
     return out
 
 
@@ -526,7 +537,7 @@ def _trigger_lines(question: str) -> list[str]:
 
 def _render(question: str, area: str, terms: list[str],
             matches: list[tuple[str, int, str]]) -> str:
-    lines = _door_lines(area)
+    lines = _door_lines(area, with_map=not matches)
     lines.extend(_status_lines(area))
     triggered = _trigger_lines(question)
     if triggered:
