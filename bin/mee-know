@@ -434,7 +434,7 @@ def _scan_semantic(question: str, terms: list[str]) -> list[tuple[str, int, str]
         stem = name[:-3] if name.endswith(".md") else name
         rel = rel_by_stem.get(stem)
         if rel:
-            scored[rel] = scored.get(rel, 0.0) + 10.0 / (rank + 1)
+            scored[rel] = scored.get(rel, 0.0) + 20.0 / (rank + 1)
     matches: list[tuple[str, int, str]] = []
     for rel in sorted(scored, key=lambda r: (-scored[r], r)):
         path = BASE / rel
