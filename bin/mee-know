@@ -34,6 +34,7 @@ VERSION = "1.5"
 MAP_LIMIT = 20          # door: at most this many notes in the map
 MAX_FILES = 40           # context: at most this many files in the results
 MAX_FILE_LINES = 1      # context: matching lines shown per file
+RESULT_LINES_TOP = 3    # context: quante note col testo; le altre solo col nome
 TRIGGER_CHARS = 4000    # context: max characters of a triggered note
 MAX_SEARCH_LINES = 20   # search: at most this many lines
 LINE_LIMIT = 160        # characters kept per matching line
@@ -489,12 +490,12 @@ def _results_lines(question: str, terms: list[str],
             order.append(rel)
         by_file[rel].append((number, text))
     shown = order[:MAX_FILES]
-    for rel in shown:
-        for number, text in by_file[rel][:MAX_FILE_LINES]:
-            out.append(f"{rel}:{number}: {text}")
-        extra = len(by_file[rel]) - MAX_FILE_LINES
-        if extra > 0:
-            out.append(f"{rel}: (+{extra} more lines)")
+    for pos, rel in enumerate(shown):
+        if pos < RESULT_LINES_TOP:
+            for number, text in by_file[rel][:MAX_FILE_LINES]:
+                out.append(f"{rel}:{number}: {text}")
+        else:
+            out.append(rel)
     if len(order) > MAX_FILES:
         out.append(f"({len(order)} files with results; first {MAX_FILES} shown)")
     return out
