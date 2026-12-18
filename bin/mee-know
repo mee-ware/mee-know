@@ -23,6 +23,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 import time
 import urllib.request
 from pathlib import Path
@@ -529,6 +530,63 @@ def _render(question: str, area: str, terms: list[str],
 
 
 
+def _fold(text: str) -> str:
+    """minuscolo e senza accenti, per far combaciare le parole"""
+    t = unicodedata.normalize("NFKD", text.casefold())
+    return "".join(c for c in t if not unicodedata.combining(c))
+
+
+def _word_rank(terms: list[str]) -> list[tuple[str, int, str]]:
+    """Punteggio per parole tipo BM25: titolo, descrizione e alias pesano di
+    piu', le parole rare pesano di piu', le ripetizioni contano fino a 4."""
+    docs = []
+    for path in _note_paths("."):
+        text = _read(path)
+        if not text:
+            continue
+        meta, body = _split_frontmatter(text)
+        head = _fold(" ".join(str(v) for v in meta.values()))
+        tail = _fold(body)
+        docs.append((_rel(path), text, re.findall(r"[a-z0-9]+", head),
+                     re.findall(r"[a-z0-9]+", tail)))
+    if not terms or not docs:
+        return []
+    folded = [(t, _fold(t)) for t in terms]
+    df = {}
+    for term, w in folded:
+        df[term] = sum(1 for _r, _x, hw, bw in docs
+                       if any(v.startswith(w) for v in hw) or any(v.startswith(w) for v in bw))
+    n = len(docs)
+    avg = sum(len(bw) + len(hw) for _r, _x, hw, bw in docs) / n
+    scored = []
+    for rel, text, hw, bw in docs:
+        sc = 0.0
+        for term, w in folded:
+            th = sum(1 for v in hw if v.startswith(w))
+            tb = sum(1 for v in bw if v.startswith(w))
+            if th or tb:
+                sc += (1.0 + n / (1.0 + df[term])) * (4.0 * th + min(tb, 4))
+        if sc > 0:
+            # BM25: una nota lunga vince solo se parla davvero della domanda
+            sc = sc / (1.0 + 0.3 * (len(bw) + len(hw)) / max(avg, 1.0))
+            scored.append((sc, rel, text))
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    out = []
+    for _sc, rel, text in scored:
+        lines = text.splitlines()
+        shown = 0
+        for number, line in enumerate(lines, 1):
+            low = line.casefold()
+            if any(t in low for t in terms):
+                out.append((rel, number, _short(line)))
+                shown += 1
+                if shown >= MAX_FILE_LINES:
+                    break
+        if shown == 0 and lines:
+            out.append((rel, 1, _short(lines[0])))
+    return out
+
+
 def _find(question: str) -> list[tuple[str, int, str]]:
     """Matches for a question: semantic when the local index is on, else grep."""
     terms = _terms(question)
@@ -536,13 +594,7 @@ def _find(question: str) -> list[tuple[str, int, str]]:
         matches = _scan_semantic(question, terms)
         if matches is not None:
             return matches
-    matches, _ = _scan(terms)
-    # more distinct question words in a file, higher that file ranks
-    conta: dict[str, int] = {}
-    for rel, _n, _t in matches:
-        conta[rel] = conta.get(rel, 0) + 1
-    matches.sort(key=lambda m: (-conta[m[0]], m[0], m[1]))
-    return matches
+    return _word_rank(terms)
 
 
 def _build_context(question: str, cached: dict) -> tuple[str, str, list[tuple[str, int, str]]]:
