@@ -408,24 +408,25 @@ def _semantic_files(question: str) -> list[str]:
 
 
 def _note_keyword_score(terms: list[str]) -> dict[str, float]:
-    """What each note says about the question words, in its metadata (name,
-    description, aliases: weight 5) and in its text (weight 1.5)."""
-    scores: dict[str, float] = {}
-    for path in _note_paths("."):
-        text = _read(path)
-        if not text:
-            continue
-        meta, body = _split_frontmatter(text)
-        head = " ".join(str(v) for v in meta.values()).casefold()
-        tail = body.casefold()
-        score = 0.0
-        for term in terms:
-            pat = r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])"
-            if re.search(pat, head):
-                score += 8.0
-            elif re.search(pat, tail):
-                score += 1.5
-        scores[_rel(path)] = score
+    """Quanto ogni nota parla delle parole della domanda, dall'indice salvato:
+    8 se la parola e' in name, description o alias; 1.5 se solo nel testo."""
+    idx = _word_index()
+    docs = idx["docs"]
+    inv = idx["inv"]
+    tokens = idx["tokens"]
+    htok = idx["htok"]
+    scores = {d[0]: 0.0 for d in docs}
+    for term in terms:
+        w = _fold(term)
+        i = bisect.bisect_left(tokens, w)
+        hits: dict[int, int] = {}
+        while i < len(tokens) and tokens[i].startswith(w):
+            for di, c in inv[tokens[i]].items():
+                hits[di] = hits.get(di, 0) + c
+            i += 1
+        for di in hits:
+            head = any(t.startswith(w) for t in htok[di])
+            scores[docs[di][0]] = scores.get(docs[di][0], 0.0) + (8.0 if head else 1.5)
     return scores
 
 
