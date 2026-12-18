@@ -421,13 +421,20 @@ def _scan_semantic(question: str, terms: list[str]) -> list[tuple[str, int, str]
     if names is None:
         return None
     kw = _note_keyword_score(terms)
-    scored: dict[str, float] = {rel: v for rel, v in kw.items() if v >= 8.0}
+    scored: dict[str, float] = {rel: v for rel, v in kw.items() if v > 0}
     rel_by_stem = {Path(rel).stem: rel for rel in kw}
+    # il punteggio per parole (BM25) entra anche lui nella fusione
+    seen: list[str] = []
+    for rel, _n, _t in _word_rank(terms):
+        if rel not in seen:
+            seen.append(rel)
+    for rank, rel in enumerate(seen[:20]):
+        scored[rel] = scored.get(rel, 0.0) + 3.0 / (rank + 1)
     for rank, name in enumerate(names):
         stem = name[:-3] if name.endswith(".md") else name
         rel = rel_by_stem.get(stem)
-        if rel and rel in scored:
-            scored[rel] += 10.0 / (rank + 1)
+        if rel:
+            scored[rel] = scored.get(rel, 0.0) + 10.0 / (rank + 1)
     matches: list[tuple[str, int, str]] = []
     for rel in sorted(scored, key=lambda r: (-scored[r], r)):
         path = BASE / rel
@@ -545,7 +552,8 @@ def _word_rank(terms: list[str]) -> list[tuple[str, int, str]]:
         if not text:
             continue
         meta, body = _split_frontmatter(text)
-        head = _fold(" ".join(str(v) for v in meta.values()))
+        head_text = " ".join(str(v) for v in meta.values()) if meta else (body.splitlines()[0] if body.splitlines() else "")
+        head = _fold(head_text)
         tail = _fold(body)
         docs.append((_rel(path), text, re.findall(r"[a-z0-9]+", head),
                      re.findall(r"[a-z0-9]+", tail)))
@@ -567,8 +575,6 @@ def _word_rank(terms: list[str]) -> list[tuple[str, int, str]]:
             if th or tb:
                 sc += (1.0 + n / (1.0 + df[term])) * (4.0 * th + min(tb, 4))
         if sc > 0:
-            # BM25: una nota lunga vince solo se parla davvero della domanda
-            sc = sc / (1.0 + 0.3 * (len(bw) + len(hw)) / max(avg, 1.0))
             scored.append((sc, rel, text))
     scored.sort(key=lambda x: (-x[0], x[1]))
     out = []
