@@ -333,6 +333,47 @@ class MeeKnowTest(unittest.TestCase):
                 "/Users/", self.both(result), f"private path in mee-know {' '.join(args)}"
             )
 
+    def test_09_lint_finds_broken_link_and_missing_frontmatter(self) -> None:
+        (self.memory / "broken-link.md").write_text(
+            "---\nname: broken-link\ndescription: a broken link\n---\n\nSee [[note-che-non-esiste]].\n",
+            encoding="utf-8",
+        )
+        out = self.run_cli("lint")
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("broken links: 1", out.stdout)
+        self.assertIn("note-che-non-esiste", out.stdout)
+        (self.memory / "no-description.md").write_text(
+            "---\nname: no-description\n---\n\nSenza descrizione.\n", encoding="utf-8"
+        )
+        out2 = self.run_cli("lint")
+        self.assertIn("missing name/title or description: 1", out2.stdout)
+
+    def test_09b_lint_json_and_clean_notes(self) -> None:
+        out = self.run_cli("lint", "--json")
+        data = json.loads(out.stdout)
+        self.assertEqual(data["notes"], 3)
+        self.assertEqual(data["broken_links"], [])
+        self.assertEqual(data["missing_frontmatter"], [])
+        self.assertEqual(data["duplicate_names"], [])
+        self.assertEqual(sorted(data["orphans"]), sorted(n.removesuffix(".md") for n in self.notes))
+        self.assertEqual(out.returncode, 0)
+
+    def test_10_log_appends_and_shows(self) -> None:
+        out = self.run_cli("log", "ingest", "fonte", "di", "prova")
+        self.assertEqual(out.returncode, 0)
+        self.assertTrue((self.memory / ".mee-log" / "log.md").exists())
+        shown = self.run_cli("log")
+        self.assertIn("ingest fonte di prova", shown.stdout)
+
+    def test_11_ingest_is_off_without_local_model(self) -> None:
+        source = self.base / "fonte.md"
+        source.write_text("una fonte", encoding="utf-8")
+        self.env.pop("MEE_KNOW_CHAT_URL", None)
+        self.env.pop("MEE_KNOW_CHAT_MODEL", None)
+        out = self.run_cli("ingest", str(source))
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("ingest is off", out.stdout)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -270,6 +270,9 @@ default).
 | `mee-know mark` | Marks the session as "searched". |
 | `mee-know status` | Summary: notes folder, note count, areas, status file, state folder, session gate, last saved block. |
 | `mee-know review` | Optional human review: lists notes changed since your last confirmation, with date and title. `--ok` confirms them all. Nothing is injected and nothing blocks. |
+| `mee-know lint [--json]` | Checks the notes: broken `[[links]]`, missing name/title or description, duplicate names and orphan notes. Exits 1 on broken links or missing frontmatter. |
+| `mee-know log [message ...]` | Appends a dated line to `.mee-log/log.md`; with no message it shows the last lines. The folder starts with a dot, so the log is never a note. |
+| `mee-know ingest FILE` | Optional and off by default: asks a local chat model to turn one source file into notes. Needs `MEE_KNOW_CHAT_URL` and `MEE_KNOW_CHAT_MODEL`; no cloud, no key required. |
 
 ## Always-on notes (trigger)
 
@@ -287,6 +290,14 @@ limit, a safety rule, a "do not touch this" warning. No match, no cost.
 ## Optional: human review
 
 Rules change daily. `mee-know review` shows the notes written since the last time you looked (path, date, title); `mee-know review --ok` marks them as seen. It is optional: nothing is injected, nothing blocks, and the hooks never wait for a human.
+
+## Keeping the notes healthy: lint and log
+
+`mee-know lint` reports broken `[[links]]`, notes without name/title or description, duplicate names and orphan notes. Orphans are warnings (many notes are old and never linked); broken links and missing frontmatter make it exit 1, so it can run in a check. `mee-know log "ingest article"` appends a dated line to `.mee-log/log.md`, which stays out of the note map.
+
+### Optional: ingest with a local model
+
+`mee-know ingest fonte.md` reads one source file, asks an OpenAI-compatible chat endpoint to write 2-3 markdown notes with frontmatter, writes the new files and appends a log line. It is off unless `MEE_KNOW_CHAT_URL` and `MEE_KNOW_CHAT_MODEL` are set; for a local reasoning model set `MEE_KNOW_CHAT_NO_THINK=1`. The generated notes still need a look and `mee-know lint`. No cloud service and no API key are required: a local model is enough.
 
 ## Hooks
 
@@ -368,7 +379,7 @@ the local Qwen embeddings, how to measure — is in
 
 v1.0 uses no third-party libraries: Python standard library only. The entry-door
 and status-log idea comes from the Company Brain Starter Kit by Dileep (MIT);
-the architecture idea from OKF (Open Knowledge Format, Google Cloud). The
+the architecture idea from OKF (Open Knowledge Format, Google Cloud). The wiki-maintenance loop (ingest, query, lint, index, log) is inspired by Andrej Karpathy's "LLM Wiki" (https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f). The
 embedding model of the full system is Qwen3-Embedding-0.6B (Apache-2.0) served
 through a local OpenAI-compatible endpoint; until 18/12/2026 we used Agent
 Memory as an external search service, and we no longer do. Full list in

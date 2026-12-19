@@ -1004,6 +1004,191 @@ def cmd_review(args: argparse.Namespace) -> int:
     return 0
 
 
+# --------------------------------------------------------------------------- #
+# lint, log and optional ingest
+# --------------------------------------------------------------------------- #
+
+def _lint_paths() -> list[Path]:
+    if not BASE.is_dir():
+        return []
+    found: list[Path] = []
+    for path in BASE.rglob("*.md"):
+        rel = path.relative_to(BASE)
+        if any(part in SKIP_DIRS or part.startswith(".") for part in rel.parts[:-1]):
+            continue
+        found.append(path)
+    return sorted(found)
+
+
+def _lint_report() -> dict:
+    paths = _lint_paths()
+    notes: dict[str, tuple[Path, dict[str, str], str]] = {}
+    missing: list[str] = []
+    for path in paths:
+        text = _read(path)
+        meta, body = _split_frontmatter(text)
+        if not (meta.get("name") or meta.get("title")) or not meta.get("description"):
+            missing.append(_rel(path))
+        notes[path.stem] = (path, meta, body)
+    targets: dict[str, str] = {}
+    for stem, (path, meta, body) in notes.items():
+        targets.setdefault(stem.casefold(), stem)
+        for key in ("name", "title"):
+            val = (meta.get(key) or "").strip()
+            if val:
+                targets.setdefault(val.casefold(), stem)
+    inbound = {stem: 0 for stem in notes}
+    broken: list[str] = []
+    for stem, (path, meta, body) in notes.items():
+        for m in re.finditer(r"\[\[([^\]|#]+)", _read(path)):
+            raw = m.group(1).strip()
+            real = targets.get(raw.casefold())
+            if not real:
+                broken.append(f"{_rel(path)} -> [[{raw}]]")
+            elif real != stem:
+                inbound[real] += 1
+    by_name: dict[str, list[str]] = {}
+    for stem, (path, meta, body) in notes.items():
+        val = (meta.get("name") or "").strip().casefold()
+        if val:
+            by_name.setdefault(val, []).append(stem)
+    duplicates = [sorted(v) for v in by_name.values() if len(v) > 1]
+    orphans = sorted(stem for stem, count in inbound.items() if count == 0)
+    return {
+        "notes": len(notes),
+        "broken_links": broken,
+        "missing_frontmatter": missing,
+        "duplicate_names": duplicates,
+        "orphans": orphans,
+    }
+
+
+def cmd_lint(args: argparse.Namespace) -> int:
+    report = _lint_report()
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 1 if (report["broken_links"] or report["missing_frontmatter"] or report["duplicate_names"]) else 0
+    limit = max(1, int(args.limit))
+    print(f"notes: {report['notes']}")
+    print(f"broken links: {len(report['broken_links'])}")
+    for item in report["broken_links"][:limit]:
+        print(f"  {item}")
+    print(f"missing name/title or description: {len(report['missing_frontmatter'])}")
+    for item in report["missing_frontmatter"][:limit]:
+        print(f"  {item}")
+    print(f"duplicate names: {len(report['duplicate_names'])}")
+    for item in report["duplicate_names"][:limit]:
+        print(f"  {', '.join(item)}")
+    print(f"orphan notes (no incoming [[links]]): {len(report['orphans'])}")
+    for item in report["orphans"][:limit]:
+        print(f"  {item}")
+    if len(report["orphans"]) > limit:
+        print(f"  ... and {len(report['orphans']) - limit} more")
+    return 1 if (report["broken_links"] or report["missing_frontmatter"] or report["duplicate_names"]) else 0
+
+
+def _log_file() -> Path:
+    folder = os.environ.get("MEE_KNOW_LOG_DIR") or str(BASE / ".mee-log")
+    return Path(folder).expanduser() / "log.md"
+
+
+def _append_log(message: str) -> None:
+    path = _log_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists():
+        path.write_text("# Log\n\n", encoding="utf-8")
+    stamp = time.strftime("%Y-%m-%d %H:%M")
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(f"## [{stamp}] {message.strip()}\n")
+
+
+def cmd_log(args: argparse.Namespace) -> int:
+    message = " ".join(args.message).strip()
+    if message:
+        _append_log(message)
+        print(f"logged: {message}")
+        return 0
+    path = _log_file()
+    if not path.exists():
+        print("no log yet")
+        return 0
+    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    print("\n".join(lines[-max(1, int(args.lines)):]))
+    return 0
+
+
+def cmd_ingest(args: argparse.Namespace) -> int:
+    """Optional: turn one source file into notes with a local chat model.
+
+    Off unless MEE_KNOW_CHAT_URL and MEE_KNOW_CHAT_MODEL point to an
+    OpenAI-compatible endpoint (for example a local MTPLX model).
+    """
+    import urllib.request
+    url = os.environ.get("MEE_KNOW_CHAT_URL", "").strip()
+    model = os.environ.get("MEE_KNOW_CHAT_MODEL", "").strip()
+    if not url or not model:
+        print("ingest is off: set MEE_KNOW_CHAT_URL and MEE_KNOW_CHAT_MODEL to a local OpenAI-compatible endpoint")
+        return 1
+    source_path = Path(args.file).expanduser()
+    if not source_path.is_file():
+        print(f"source not found: {args.file}")
+        return 1
+    source = source_path.read_text(encoding="utf-8", errors="replace")
+    prompt = (
+        "Sei un agente che aggiorna una knowledge base di note markdown in italiano. "
+        "Leggi la fonte qui sotto e scrivi 2 o 3 note brevi.\n\n"
+        "Formato di OGNI nota:\n---\nname: <nome-corto-con-trattini>\ndescription: \"<una riga>\"\n"
+        "metadata:\n  node_type: memory\naliases: [<3 sinonimi>]\n---\n\n# <titolo>\n"
+        "<5-8 righe con i fatti della fonte e i collegamenti [[nome-altra-nota]]>\n\n"
+        "Regole: una idea per nota; cita la fonte; collega le note tra loro con [[nome]]; "
+        "non inventare; niente trattini lunghi. Rispondi SOLO con le note, ognuna preceduta "
+        "da una riga \"=== FILE: nome.md ===\". Fonte:\n\n" + source
+    )
+    body: dict = {
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.2,
+        "max_tokens": int(os.environ.get("MEE_KNOW_CHAT_MAX_TOKENS", "3000")),
+    }
+    if os.environ.get("MEE_KNOW_CHAT_NO_THINK", "").strip() in ("1", "true", "yes", "on"):
+        body["chat_template_kwargs"] = {"enable_thinking": False}
+    headers = {"Content-Type": "application/json"}
+    key = os.environ.get("MEE_KNOW_CHAT_KEY", "").strip()
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=int(os.environ.get("MEE_KNOW_CHAT_TIMEOUT", "300"))) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        content = data["choices"][0]["message"].get("content") or ""
+    except Exception as exc:
+        print(f"ingest failed: {exc}")
+        return 1
+    blocks = re.findall(r"=== FILE: ([^\n=]+?) ===\n(.*?)(?=\n=== FILE: |\Z)", content, re.S)
+    if not blocks:
+        print("ingest failed: the model answer has no === FILE: ... === blocks")
+        return 1
+    outdir = BASE / args.area if args.area else BASE
+    outdir.mkdir(parents=True, exist_ok=True)
+    written: list[str] = []
+    for raw_name, raw_body in blocks:
+        stem = re.sub(r"[^a-z0-9_-]+", "-", raw_name.strip().removesuffix(".md").casefold()).strip("-") or "nota"
+        text = raw_body.strip() + "\n"
+        if text.startswith("---") and "\nname:" in text:
+            text = re.sub(r"\nname:[^\n]*", f"\nname: {stem}", text, count=1)
+        target = outdir / f"{stem}.md"
+        if target.exists():
+            print(f"skip (exists): {_rel(target)}")
+            continue
+        target.write_text(text, encoding="utf-8")
+        written.append(_rel(target))
+    if written:
+        _append_log("ingest " + ", ".join(written))
+        print("written: " + ", ".join(written))
+        print("run 'mee-know lint' to check links and orphans")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="mee-know",
@@ -1045,6 +1230,21 @@ def build_parser() -> argparse.ArgumentParser:
     status = sub.add_parser("status", help="print memory, status file and gate state")
     status.add_argument("--session", default=None)
     status.set_defaults(func=cmd_status)
+
+    lint = sub.add_parser("lint", help="check broken [[links]], missing frontmatter, duplicate names and orphans")
+    lint.add_argument("--json", action="store_true", help="print one JSON object")
+    lint.add_argument("--limit", type=int, default=20, help="max items shown per section")
+    lint.set_defaults(func=cmd_lint)
+
+    log = sub.add_parser("log", help="append a dated line to .mee-log/log.md (no message: show recent lines)")
+    log.add_argument("message", nargs="*")
+    log.add_argument("--lines", type=int, default=20, help="lines shown when no message is given")
+    log.set_defaults(func=cmd_log)
+
+    ingest = sub.add_parser("ingest", help="optional: turn one source file into notes with a local chat model")
+    ingest.add_argument("file")
+    ingest.add_argument("--area", default=None)
+    ingest.set_defaults(func=cmd_ingest)
     return parser
 
 

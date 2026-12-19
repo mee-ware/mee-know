@@ -89,3 +89,5 @@ ranking; `grep` skips it.
 
 MIT for the mee-know code. Every project listed above keeps its own license
 and authorship.
+
+- LLM Wiki by Andrej Karpathy (https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f): idea for the maintenance loop (ingest, query, lint, index, log) behind `mee-know lint` and `mee-know log`.
