@@ -35,7 +35,7 @@ against the project's own page on 2026-12-14.
 
 ## Optional semantic backend (local embeddings, called by the code today)
 
-The default backend is `auto`: meee-know computes the note embeddings through an
+The default backend is `auto`: mee-know computes the note embeddings through an
 OpenAI-compatible endpoint, saves the vectors in `note-vectors.npz` next to its
 state, and fuses the meaning ranking with BM25 words; when the endpoint does
 not answer it uses words only. `MEE_KNOW_BACKEND=semantic` forces the meaning
