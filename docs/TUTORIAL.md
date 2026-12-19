@@ -77,7 +77,7 @@ export MEE_KNOW_STATUS="$HOME/my-warehouse/STATUS.md"
 mee-know context "how do we publish to Cloudflare?"
 ```
 
-The hooks for the four agents:
+The hooks for the agents (Claude Code, Codex, OpenCode, DSH and Freehand):
 
 ```bash
 ./installa.sh --prova        # or: bash scripts/install.sh, then see hooks/README.md
@@ -85,7 +85,7 @@ The hooks for the four agents:
 
 The installer copies the hooks to `~/.claude/hooks/`, `~/.codex/hooks/`,
 `~/.config/opencode/plugin/` (v1) and `~/.config/opencode/plugins/mee-know/`
-(v2), and `~/.dsh/plugins/mee-know/`, always with a backup. For Claude Code and
+(v2), and `~/.dsh/plugins/mee-know/`, always with a backup. Freehand uses its prompt hook (`~/.freehand/hooks/user-prompt.py`) and `~/bin/kb-context`: point `~/bin/kb-context` at `mee-know context "$@"`. For Claude Code and
 Codex the copied file must also be registered on the `UserPromptSubmit` event —
 the ready JSON is in `hooks/README.md`. Prefer `MEE_KNOW_BIN` or `bin/` on the
 PATH if you copy hooks elsewhere.
@@ -232,8 +232,8 @@ note can answer, and see whether the answer cites the note.
 second or the hits get noisy. For a few hundred notes, plain words are enough
 and they never hallucinate.
 
-**Does it work with the tool I already use?** Claude Code, Codex, OpenCode and
-DeepSeek Harness have a hook here. Nothing else is required.
+**Does it work with the tool I already use?** Claude Code, Codex, OpenCode,
+DeepSeek Harness and Freehand have a hook here. Nothing else is required.
 
 **Can I use it at work?** MIT licence, no network calls, no account, no key.
 Read `SECURITY.md` for what the hooks do and do not do.

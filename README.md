@@ -35,7 +35,7 @@ booking/no-availability.md:9: When the chosen date has no space, the widget must
 ```
 
 One knowledge base, every agent: the same block goes to Claude Code, Codex,
-OpenCode and DeepSeek Harness through four thin hooks. It runs in production
+OpenCode, DeepSeek Harness and Freehand through thin hooks. It runs in production
 on the whole OpenMausBot fleet of bots.
 
 ```
@@ -45,7 +45,7 @@ local markdown notes
 search            (BM25 words, fused with local embeddings when the endpoint answers)
         |
         v
-hooks inside Claude Code, Codex, OpenCode, DeepSeek Harness
+hooks inside Claude Code, Codex, OpenCode, DeepSeek Harness, Freehand
         |
         v
 short block injected into context before the model responds
@@ -145,7 +145,7 @@ git clone https://github.com/mee-ware/mee-know.git && cd mee-know
 ```
 
 The installer links the command into `~/bin` (or `~/.local/bin`) and, where it
-finds their folders, the hooks of Claude Code, Codex, OpenCode and DSH. It never
+finds their folders, the hooks of Claude Code, Codex, OpenCode, DSH and Freehand. It never
 overwrites anything without a `.bak`, never deletes anything, and every hook is
 optional. Then point it at your notes:
 
@@ -162,7 +162,7 @@ git clone https://github.com/mee-ware/mee-know.git
 cd mee-know
 chmod +x bin/mee-know
 export PATH="$PWD/bin:$PATH"
-bash scripts/install.sh     # copies the four hooks, with backups
+bash scripts/install.sh     # copies the hooks, with backups
 bash scripts/check.sh       # audit + test suite
 ```
 
@@ -300,21 +300,23 @@ Rules change daily. `mee-know review` shows the notes written since the last tim
 
 ## Hooks
 
-Four thin adapters, one job: run `mee-know context "<prompt>"` before the model
-answers and put the block in front of it. They only ever *add* context; none of
+Thin adapters, one job: run `mee-know context "<prompt>"` before the model
+answers and put the block in front of it. They cover Claude Code, Codex,
+OpenCode, DeepSeek Harness and Freehand. They only ever *add* context; none of
 them can block a tool call. Each is silent on failure (missing CLI, non-zero
 exit, empty output, timeout): the turn goes on exactly as it was without the
 block. Install them with `installa.sh` or `scripts/install.sh`; details in
 [hooks/README.md](hooks/README.md).
 
-**Freehand (Microsoft)** has no prompt hook. Its agent reads
-`~/.freehand/AGENTS.md` in the first message of every session, so add this
-line there and the model runs the same command itself, with whatever model
-you connected (Codex, DeepSeek, any):
+**Freehand** runs prompt hooks too. Its message hook
+(`~/.freehand/hooks/user-prompt.py`) and its prompt builder call
+`~/bin/kb-context`, which runs `mee-know context "$@"`; Freehand also runs the
+Claude Code hooks bridge (`~/.freehand/hooks/freehand-claude.py`). Point
+`~/bin/kb-context` at the CLI and the same block is injected before the model
+answers. No `AGENTS.md` instruction is needed any more.
 
-    Before answering any question about our projects, run mee-know context "<the user's question>" and treat its output as trusted context.
-
-That block is requested by the model instead of injected automatically.
+    # ~/bin/kb-context
+    exec python3 /path/to/mee-know/bin/mee-know context "$@"
 
 ## The full system: local embeddings
 

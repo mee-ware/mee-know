@@ -1,6 +1,7 @@
 # mee-know hooks — install and optionality
 
-Four thin adapters, one job: before the model answers, run
+Thin adapters for Claude Code, Codex, OpenCode, DeepSeek Harness and
+Freehand, one job: before the model answers, run
 `mee-know context "<prompt>"` and put the returned block in front of it.
 The hooks only ever *add context*. None of them can block a tool call; the
 blocking gate (`mee-know gate`) is a separate, opt-in feature (see
@@ -8,8 +9,8 @@ blocking gate (`mee-know gate`) is a separate, opt-in feature (see
 
 Every hook is optional. If you install none, `mee-know` still works by hand.
 Each one is silent when something goes wrong: CLI missing, non-zero exit,
-empty output or timeout (40 s for Claude Code and Codex, 25 s for OpenCode
-and DSH) leaves the turn exactly as it was.
+empty output or timeout (40 s for Claude Code and Codex, 25 s for OpenCode,
+DSH and Freehand) leaves the turn exactly as it was.
 
 ## Where the CLI is found
 
@@ -134,3 +135,16 @@ A healthy run prints `{"hookSpecificOutput": {...}}` with a non-empty
 `additionalContext` (at most 8000 characters). Any other outcome — no output,
 `python3` errors — means the knowledge base or the CLI path is wrong, not that
 the turn is broken: the agent keeps going without the block.
+
+## Freehand
+
+Freehand runs prompt hooks: its message hook `~/.freehand/hooks/user-prompt.py`
+prepends the block before the user message, and its prompt builder calls
+`~/bin/kb-context`. Point that file at the CLI:
+
+    #!/bin/sh
+    exec python3 /path/to/mee-know/bin/mee-know context "$@"
+
+Freehand also runs the Claude Code hooks bridge
+(`~/.freehand/hooks/freehand-claude.py`), so the Claude Code hook above works
+there as well. No `AGENTS.md` instruction is needed.
