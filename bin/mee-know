@@ -393,8 +393,9 @@ def _embed(texts: list[str]) -> list[list[float]] | None:
 
 
 def _note_vectors() -> tuple[list[str], Any] | None:
-    """Vettori delle note, salvati accanto allo stato e rifatti solo quando una
-    nota cambia (come l'indice delle parole)."""
+    """Vettori delle note, salvati accanto allo stato. Quando una nota cambia
+    si rifa' solo il suo vettore, non tutti (19/12/2026: rifarli tutti
+    bloccava il blocco in chat per il timeout di 45 s)."""
     try:
         import numpy as np
     except Exception:
@@ -402,33 +403,58 @@ def _note_vectors() -> tuple[list[str], Any] | None:
     files = _note_paths(".")
     stamp = _folder_mtime(files)
     target = STATE_DIR / "note-vectors.npz"
+    cached: dict[str, tuple[float, Any]] = {}
     try:
         saved = np.load(target, allow_pickle=True)
         rels = list(saved["rels"])
-        if saved["stamp"] == stamp and len(rels) == len(files):
-            return rels, saved["vecs"]
+        if "mtimes" in saved.files:
+            old_vecs = saved["vecs"]
+            for i, rel in enumerate(rels):
+                cached[str(rel)] = (float(saved["mtimes"][i]), old_vecs[i])
+            if saved["stamp"] == stamp:
+                return [str(r) for r in rels], old_vecs
     except Exception:
         pass
-    acc = []
-    out_rels = []
+    out_rels: list[str] = []
+    out_mtimes: list[float] = []
+    keep_vecs: list[Any] = []
+    need_texts: list[str] = []
+    need_pos: list[int] = []
     for path in files:
+        rel = _rel(path)
         text = _read(path)
         if not text:
             continue
-        out_rels.append(_rel(path))
-        acc.append(text[:6000])
-    built = []
-    for i in range(0, len(acc), 16):
-        got = _embed(acc[i:i + 16])
-        if got is None:
-            return None
-        built.extend(got)
-    v = np.asarray(built, dtype="float32")
+        try:
+            mtime = os.stat(path).st_mtime
+        except OSError:
+            mtime = 0.0
+        hit = cached.get(rel)
+        pos = len(out_rels)
+        out_rels.append(rel)
+        out_mtimes.append(mtime)
+        if hit is not None and abs(hit[0] - mtime) < 1e-6:
+            keep_vecs.append(hit[1])
+        else:
+            keep_vecs.append(None)
+            need_texts.append(text[:6000])
+            need_pos.append(pos)
+    if need_texts:
+        built = []
+        for i in range(0, len(need_texts), 16):
+            got = _embed(need_texts[i:i + 16])
+            if got is None:
+                return None
+            built.extend(got)
+        for pos, vec in zip(need_pos, built):
+            keep_vecs[pos] = vec
+    v = np.asarray(keep_vecs, dtype="float32")
     v /= (np.linalg.norm(v, axis=1, keepdims=True) + 1e-9)
     try:
         STATE_DIR.mkdir(parents=True, exist_ok=True)
         tmp = target.with_name(target.name + ".tmp.npz")
-        np.savez(tmp, rels=np.array(out_rels, dtype=object), vecs=v, stamp=stamp)
+        np.savez(tmp, rels=np.array(out_rels, dtype=object), vecs=v,
+                 mtimes=np.asarray(out_mtimes, dtype="float64"), stamp=stamp)
         os.replace(tmp, target)
     except OSError:
         pass
