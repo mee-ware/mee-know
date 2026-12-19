@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""How many known questions find their note, with grep and with Qwen.
+"""How many known questions find their note, with words only and with local embeddings.
 
 Usage: python3 scripts/misura-precisione.py [file.tsv]
 One line per test: question<TAB>expected-note-name
@@ -27,7 +27,7 @@ for riga in FILE.read_text(encoding="utf-8").splitlines():
     domanda, attesa = riga.split("\t", 1)
     prove.append((domanda.strip(), attesa.strip().replace(".md", "")))
 
-esiti = {"grep": 0, "agentmemory": 0}
+esiti = {"grep": 0, "semantic": 0}
 for domanda, attesa in prove:
     riga = [f'"{domanda}"', f'expected={attesa}']
     for backend in esiti:
@@ -36,4 +36,4 @@ for domanda, attesa in prove:
         esiti[backend] += int(ok)
         riga.append(f'{backend}={"OK" if ok else trovata or "-"}')
     print(" | ".join(riga))
-print(f"RESULT grep={esiti['grep']}/{len(prove)} agentmemory={esiti['agentmemory']}/{len(prove)}")
+print(f"RESULT grep={esiti['grep']}/{len(prove)} semantic={esiti['semantic']}/{len(prove)}")

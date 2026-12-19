@@ -437,8 +437,8 @@ def _note_vectors() -> tuple[list[str], Any] | None:
 
 def _semantic_files(question: str) -> list[str] | None:
     """Classifica delle note per significato, in casa: embedding diretto col
-    modello locale e vettori salvati (~55 ms). Se non si puo', ripiega sul
-    vecchio servizio Agent Memory via HTTP (~180 ms)."""
+    modello locale (MTPLX o altro endpoint OpenAI-compatibile) e vettori salvati
+    (~55 ms). Se l'embedding non risponde, si resta sulla ricerca a parole."""
     vec = _note_vectors()
     q = _embed([question])
     if vec is not None and q:
@@ -452,31 +452,6 @@ def _semantic_files(question: str) -> list[str] | None:
             return [rels[i] for i in order]
         except Exception:
             pass
-    secret_file = Path(os.environ.get("MEE_KNOW_SECRET") or "~/.agentmemory/secret").expanduser()
-    url = os.environ.get("MEE_KNOW_AGENTMEMORY_URL", "http://localhost:3111/agentmemory/smart-search")
-    project = os.environ.get("MEE_KNOW_PROJECT", "regole-memorie").strip()
-    try:
-        secret = secret_file.read_text(encoding="utf-8").strip()
-    except OSError:
-        return None
-    for attempt in ([project, ""] if project else [""]):
-        body_dict = {"query": question, "limit": 12}
-        if attempt:
-            body_dict["project"] = attempt
-        try:
-            req = urllib.request.Request(url, json.dumps(body_dict).encode("utf-8"),
-                                         {"Authorization": "Bearer " + secret,
-                                          "Content-Type": "application/json"})
-            data = json.load(urllib.request.urlopen(req, timeout=8))
-        except Exception:
-            continue
-        names: list[str] = []
-        for r in data.get("results", []) or []:
-            m = re.search(r"FILE (\S+)", str(r.get("title", "")))
-            if m and m.group(1) not in names:
-                names.append(m.group(1))
-        if names:
-            return names
     return None
 
 
@@ -734,7 +709,7 @@ def _word_rank(terms: list[str]) -> list[tuple[str, int, str]]:
 def _find(question: str) -> list[tuple[str, int, str]]:
     """Matches for a question: semantic when the local index is on, else grep."""
     terms = _terms(question)
-    if BACKEND in ("agentmemory", "auto"):
+    if BACKEND in ("semantic", "auto"):
         matches = _scan_semantic(question, terms)
         if matches is not None:
             return matches

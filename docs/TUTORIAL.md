@@ -1,7 +1,7 @@
 # mee-know — the complete tutorial
 
 This guide explains how mee-know works, why it exists, how to install it, and
-how to add the semantic layer (local Qwen embeddings + Agent Memory) when the
+how to add the semantic layer (local Qwen embeddings) when the
 warehouse grows. The v1.0 in this repo is deliberately lean: grep, zero
 dependencies. Everything else is optional and only turns on when you need it.
 
@@ -94,15 +94,14 @@ The checks:
 bash scripts/check.sh
 ```
 
-## 5. The full system (optional): embeddings + Agent Memory
+## 5. The full system (optional): local embeddings
 
 When the warehouse grows (thousands of notes, sessions, code), an index goes
 behind it, without touching the notes:
 
-- **Agent Memory** (rohitg00/agentmemory, Apache-2.0): a local memory service
-  with semantic search, on `http://localhost:3111` (endpoint:
-  `/agentmemory/smart-search`). mee-know talks to it through a CLI, it does not
-  import its code — but without it, semantic search does not answer.
+- **Note vectors** (`note-vectors.npz`): saved next to the state and rebuilt
+  only when a note changes. No search service in between: mee-know computes the
+  embedding and ranks the notes itself.
 - **Qwen3-Embedding-0.6B** (Apache-2.0): the embedding model, 1024 dimensions,
   served locally by an OpenAI-compatible endpoint — in our setup MTPLX/MLX on
   `:8000`. It weighs a little over 1 GB: it fits comfortably on an M2 Pro.
@@ -114,8 +113,11 @@ behind it, without touching the notes:
 The rule: the notes stay markdown, the index is replaceable, the LLM is
 optional. The brain is the warehouse, not the engine that searches it.
 
-In mee-know this lands as `MEE_KNOW_BACKEND=agentmemory` (arriving in 1.1):
-`grep` stays the default because it never hallucinates and never calls anyone.
+In mee-know the word search is BM25, and when the embedding endpoint answers
+its ranking is fused with the words (`MEE_KNOW_BACKEND=auto`); `grep` forces
+words only, `semantic` forces the meaning ranking. Until 18/12/2026 we used
+Agent Memory as an external search service; we removed it and the search now
+runs in-house.
 
 ### Serving the embeddings locally with MTPLX
 
@@ -155,7 +157,7 @@ say "I don't know". If it invents, the memory is not ready.
 
 ## 7. Costs
 
-Zero. The notes, Agent Memory, the Qwen 0.6B embedding, the hooks and the
+Zero. The notes, the Qwen 0.6B embedding, the hooks and the
 agent all run on one Mac: no API, no subscription, nothing leaves the machine.
 The only cost is the hardware you already have. On a newer Mac (M5 Pro and up)
 there is more bandwidth and memory: you can keep a bigger embedding or a faster
@@ -168,7 +170,7 @@ does not change.
   knowledge in markdown inside git, separate from RAG.
 - **Company Brain Starter Kit** by Dileep (MIT): the entry door, the status log,
   the "source and date" rule, "rewrite, don't append". Ideas, not code.
-- **Agent Memory** (Apache-2.0): the semantic backend of the full version.
+- **Agent Memory** (Apache-2.0): the external search service we used until 18/12/2026, then removed.
 - **Qwen3-Embedding-0.6B** (Apache-2.0): the embedding.
 - **MTPLX**: the local model server on Apple Silicon.
 

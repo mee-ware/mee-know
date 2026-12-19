@@ -42,7 +42,7 @@ on the whole OpenMausBot fleet of bots.
 local markdown notes
         |
         v
-search            (keyword grep, or local embeddings with Agent Memory)
+search            (BM25 words, fused with local embeddings when the endpoint answers)
         |
         v
 hooks inside Claude Code, Codex, OpenCode, DeepSeek Harness
@@ -54,9 +54,10 @@ short block injected into context before the model responds
 <img src="assets/mee-know-icon.png" width="96" alt="mee-know">
 
 The core is deliberately lean: Python 3.10+ standard library only for the CLI.
-Search is grep by default, and becomes semantic with the local index you already
-run, Agent Memory with Qwen embeddings (`MEE_KNOW_BACKEND=agentmemory`); when
-that service is off, it falls back to grep. The notes never change either way.
+Word search is BM25. When a local OpenAI-compatible embedding endpoint answers
+(Qwen3-Embedding 0.6B on MTPLX, Ollama or LM Studio), mee-know saves the note
+vectors next to its state and fuses the meaning ranking with the words; when the
+endpoint is off, it uses words only. The notes never change either way.
 
 ## The problem: tokens and time
 
@@ -129,13 +130,14 @@ mee-know runs locally on macOS, Windows and Linux with zero cloud lock-in.
 - **Optional Embeddings:** supports local Qwen3 embeddings via MLX (MTPLX runtime on Apple Silicon) or any OpenAI-compatible endpoint, without
   external API calls.
 
-### Model Prerequisites - Mandatory for semantic search
+### Model Prerequisites - Optional for semantic search
 
-Full semantic search requires a local Qwen3 embedding model. You must download
-the Qwen3 model and link it in your config
-(`MEE_KNOW_BACKEND=agentmemory`, `MEE_KNOW_SECRET=~/.agentmemory/secret`) for
-the semantic search to function. The default word search works without it, and
-the hooks never fail when the model or the service is missing.
+Semantic search needs a local OpenAI-compatible embedding endpoint: set
+`MEE_KNOW_EMBED_URL` (default `http://127.0.0.1:8000/v1/embeddings`),
+`MEE_KNOW_EMBED_MODEL` (Qwen3-Embedding 0.6B in our setup) and
+`MEE_KNOW_EMBED_KEY`. Vectors of the notes are saved in `note-vectors.npz` and
+rebuilt only when a note changes. The default word search works without any
+endpoint, and the hooks never fail when the model is missing.
 
 ## Quickstart
 
@@ -251,7 +253,10 @@ default).
 | `MEE_KNOW_STATE` | `~/.local/state/mee-know` | Where `last-block.json` (reuse) and the gate state live. |
 | `MEE_KNOW_AREAS` | subfolders of `MEE_KNOW_DIR` that hold notes | The areas, comma-separated. |
 | `MEE_KNOW_MAX_AGE_DAYS` | `7` | A saved block older than N days is discarded and the search runs again. |
-| `MEE_KNOW_BACKEND` | `auto` | How search works: `auto` uses the local semantic index (Agent Memory + Qwen) when it answers, otherwise grep; `grep` forces words; `agentmemory` forces semantic. |
+| `MEE_KNOW_BACKEND` | `auto` | How search works: `auto` fuses BM25 words with the local embedding ranking when the endpoint answers, otherwise uses words only; `grep` forces words; `semantic` forces the meaning ranking. |
+| `MEE_KNOW_EMBED_URL` | `http://127.0.0.1:8000/v1/embeddings` | OpenAI-compatible endpoint of the local embedding model. |
+| `MEE_KNOW_EMBED_MODEL` | `text-embedding-qwen3-embedding-0.6b` | Model name sent to the endpoint. |
+| `MEE_KNOW_EMBED_KEY` | `mtplx` | Bearer key of the endpoint. |
 | `MEE_KNOW_BIN` | `mee-know` | Path of the CLI, used by the hooks. |
 
 ## Commands
@@ -301,26 +306,25 @@ you connected (Codex, DeepSeek, any):
 
 That block is requested by the model instead of injected automatically.
 
-## The full system: embeddings and Agent Memory
+## The full system: local embeddings
 
 When the warehouse grows (thousands of notes, sessions, code), an index goes
 behind the notes, without touching them:
 
-- **Agent Memory** (Apache-2.0): a local memory service with semantic search on
-  `localhost:3111`.
+- **Note vectors** (`note-vectors.npz`): saved next to the state, rebuilt only
+  when a note changes; no search service in between.
 - **Qwen3-Embedding-0.6B** (Apache-2.0): the embedding model we picked, 1024
   dimensions, a little over 1 GB, served locally by an OpenAI-compatible
   endpoint (MTPLX on Apple Silicon, Ollama, LM Studio, or a cloud service). It
-  is the pick of the moment, not a requirement: the model lives in Agent
-  Memory's config, and any other embedding model that endpoint serves (a
-  bigger Qwen, BGE, E5, a hosted one) can take its place without touching
-  mee-know or your notes.
+  is the pick of the moment, not a requirement: any other embedding model that
+  endpoint serves (a bigger Qwen, BGE, E5, a hosted one) can take its place
+  without touching mee-know or your notes.
 - **Supabase/Postgres** (free tier, 500 MB): the hosted alternative, with
   pgvector and hybrid BM25 + vector search.
 
 The rule: notes stay markdown, the index is replaceable, the LLM is optional.
 The brain is the warehouse, not the engine that searches it. The full walkthrough
-— how to serve the embeddings locally, how to run Agent Memory, how to measure
+— how to serve the embeddings locally, how to measure
 before you trust it — is in [docs/TUTORIAL.md](docs/TUTORIAL.md).
 
 ## Honest limits
@@ -329,9 +333,9 @@ before you trust it — is in [docs/TUTORIAL.md](docs/TUTORIAL.md).
   a question with the wrong words does not find the right note. That is why
   notes have `aliases`, and why the local Qwen index exists.
 - **No vectors by default.** Word search needs no index to build, never
-  hallucinates and calls no one. Semantic search is optional: Agent Memory
-  with local Qwen3 embeddings (`MEE_KNOW_BACKEND=agentmemory`), and it falls
-  back to words when the service is off.
+  hallucinates and calls no one. Semantic search is optional: local Qwen3
+  embeddings through an OpenAI-compatible endpoint, and it falls back to words
+  when the endpoint is off.
 - **Reuse is keyed on area + folder mtime + question similarity.** A question
   very close to the previous one can get the previous results; touch a note or
   change the words and it searches again.
@@ -357,7 +361,7 @@ folder. Full policy in [SECURITY.md](SECURITY.md).
 ## Tutorial
 
 The complete guide — why it exists, the OKF + RAG architecture, install, hooks,
-the full system with Qwen embeddings and Agent Memory, how to measure — is in
+the local Qwen embeddings, how to measure — is in
 [docs/TUTORIAL.md](docs/TUTORIAL.md).
 
 ## Credits
@@ -365,8 +369,10 @@ the full system with Qwen embeddings and Agent Memory, how to measure — is in
 v1.0 uses no third-party libraries: Python standard library only. The entry-door
 and status-log idea comes from the Company Brain Starter Kit by Dileep (MIT);
 the architecture idea from OKF (Open Knowledge Format, Google Cloud). The
-semantic backend of the full system is Agent Memory (Apache-2.0) with
-Qwen3-Embedding-0.6B (Apache-2.0). Full list in [CREDITS.md](CREDITS.md).
+embedding model of the full system is Qwen3-Embedding-0.6B (Apache-2.0) served
+through a local OpenAI-compatible endpoint; until 18/12/2026 we used Agent
+Memory as an external search service, and we no longer do. Full list in
+[CREDITS.md](CREDITS.md).
 
 ## License
 

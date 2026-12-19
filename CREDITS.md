@@ -33,17 +33,18 @@ against the project's own page on 2026-12-14.
   work with the block that mee-know injects. In this system the knowledge
   base and OpenMausBot are the same setup.
 
-## Engine of the optional semantic backend (called by the code today)
+## Optional semantic backend (local embeddings, called by the code today)
 
-The default backend is `auto`: it asks the local Agent Memory service for its
-smart-search ranking and falls back to keyword grep when that service does not
-answer. `MEE_KNOW_BACKEND=agentmemory` forces it; `grep` skips it. mee-know
-talks to Agent Memory over its HTTP API; nothing imports its code.
+The default backend is `auto`: meee-know computes the note embeddings through an
+OpenAI-compatible endpoint, saves the vectors in `note-vectors.npz` next to its
+state, and fuses the meaning ranking with BM25 words; when the endpoint does
+not answer it uses words only. `MEE_KNOW_BACKEND=semantic` forces the meaning
+ranking; `grep` skips it.
 
-- **Agent Memory** — https://github.com/rohitg00/agentmemory — Apache-2.0
-  (verified on the repo page). Local memory server with semantic smart-search;
-  mee-know talks to it over its HTTP API, not by importing code.
-  Without it, the semantic search falls back to keyword grep.
+- **Agent Memory** — https://github.com/rohitg00/agentmemory — Apache-2.0.
+  The external local search service we used until 18/12/2026; removed from
+  mee-know on that date. Listed here for provenance only: the code no longer
+  calls it.
 - **Qwen3-Embedding-0.6B** — https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
   — Apache-2.0, 1024 dimensions (as stated on the model card). Served locally
   through an OpenAI-compatible embeddings endpoint (MTPLX on Apple Silicon,
