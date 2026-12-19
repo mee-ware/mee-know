@@ -90,6 +90,14 @@ a{color:var(--acc)}
 </ul>
 <p class="note">Search time per question went from 425 ms to 114 ms.</p>
 
+<h2>What changed on 19 December</h2>
+<ul>
+<li>New <code>lint</code> command: broken <code>[[links]]</code>, missing name/title or description, duplicate names, orphan notes.</li>
+<li>New <code>log</code> command: dated lines in <code>.mee-log/log.md</code>, outside the note map.</li>
+<li>Optional <code>ingest</code>: a local chat model turns one source file into notes; off unless a local endpoint is configured.</li>
+</ul>
+<p class="note">The maintenance loop (ingest, query, lint, index, log) comes from Andrej Karpathy's LLM Wiki idea file. We use it without Obsidian: the hook injects the notes before the model answers.</p>
+
 <h2>Where this started: Agent Memory and Dileep's kit</h2>
 <p>The first version of mee-know searched with plain grep and an HTTP embedding service called Agent Memory. On 14 December we compared it with the Company Brain Starter Kit shared by Dileep: the same 8 questions, the same 183 notes, the same model answering (DeepSeek chat, temperature 0).</p>
 <table>
@@ -110,7 +118,7 @@ a{color:var(--acc)}
 </ul>
 
 <h2>Thanks</h2>
-<p class="note">Engram by beelito (<a href="https://github.com/beelito/engram-mind">beelito/engram-mind</a>, MIT) was the inspiration for the saved word index and the compact recalled block, and its README gave the benchmark we ran on our own notes. The earlier benchmark against a plain note map came from Dileep's Company Brain Starter Kit, and Agent Memory was the first place our meaning search was tried.</p>
+<p class="note">Andrej Karpathy's LLM Wiki (<a href="https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f">gist</a>) gave us the maintenance loop (lint, log, ingest). Engram by beelito (<a href="https://github.com/beelito/engram-mind">beelito/engram-mind</a>, MIT) was the inspiration for the saved word index and the compact recalled block, and its README gave the benchmark we ran on our own notes. The earlier benchmark against a plain note map came from Dileep's Company Brain Starter Kit, and Agent Memory was the first place our meaning search was tried.</p>
 
 <p><a href="https://github.com/mee-ware/mee-know">mee-know on GitHub</a></p>
 </main>

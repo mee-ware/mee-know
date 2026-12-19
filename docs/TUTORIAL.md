@@ -94,6 +94,25 @@ The checks:
 bash scripts/check.sh
 ```
 
+### Keeping the notes healthy: lint, log and optional ingest
+
+```bash
+mee-know lint                  # broken links, missing name/title or description, duplicate names, orphans
+mee-know lint --json           # the same as one JSON object
+mee-know log "ingest article"  # append a dated line to .mee-log/log.md
+mee-know log                   # show the last lines of the log
+```
+
+`lint` exits 1 on broken `[[links]]`, missing frontmatter or duplicate names.
+Orphan notes are only warnings. The log lives in `.mee-log/`, which starts with
+a dot, so it never becomes a note.
+
+`mee-know ingest fonte.md` is optional and off by default: it asks a local
+OpenAI-compatible chat model to write 2-3 markdown notes from one source file.
+Set `MEE_KNOW_CHAT_URL` and `MEE_KNOW_CHAT_MODEL` to turn it on; for a local
+reasoning model also set `MEE_KNOW_CHAT_NO_THINK=1`. No cloud service and no
+API key are needed. The generated notes still need a look and `mee-know lint`.
+
 ## 5. The full system (optional): local embeddings
 
 When the warehouse grows (thousands of notes, sessions, code), an index goes
