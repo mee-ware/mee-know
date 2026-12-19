@@ -146,11 +146,20 @@ is swapped when needed.
 
 ## 6. Measure, don't guess
 
-Before changing anything, test with real questions: 50 sentences taken from
-messages and commits, and a held-out quota. The measurements saved in our
-history: with vectors alone, 35 of 48 right files in the list, 30 in the top
-five; with exact words alone, 4 of 17. Hybrid is the next step, and it must be
-measured end to end, not piece by piece.
+Before changing anything, test with real questions on your own notes, and keep
+some questions aside that you never tune on. Our latest run (19/12/2026): 185
+notes and 112 paraphrased Italian questions, counting where the expected note
+lands (top-1 / top-6 / top-40):
+
+- word search only (BM25): 31 / 55 / 83
+- words + local embeddings (Qwen3-Embedding 0.6B, fused with the words): 58 / 87 / 104
+
+A block averages 746 tokens (down from 2,687) and the search takes about 114 ms
+per question. We started from a plain note map in the prompt and an HTTP
+search service (Agent Memory) and moved to in-house embeddings; the numbers,
+the models we tried and the history are on the results page:
+https://mee-ware.github.io/mee-know/ . Rerun the same test with
+`scripts/misura-precisione.py` and your own questions file.
 
 The trap test: three questions with a cited answer, two where the model must
 say "I don't know". If it invents, the memory is not ready.
