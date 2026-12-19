@@ -25,7 +25,7 @@ block is reused. No LLM for the search. The gate is optional.
     MEE_KNOW_STATE=~/.local/state/mee-know
     MEE_KNOW_AREAS=                      (comma-separated list; default: subfolders)
     MEE_KNOW_MAX_AGE_DAYS=7
-    MEE_KNOW_BACKEND=grep                (default; agentmemory optional, outside this v0.2)
+    MEE_KNOW_BACKEND=auto                (default: BM25 words + local Qwen embeddings when the endpoint answers)
 
 ## Commands
 

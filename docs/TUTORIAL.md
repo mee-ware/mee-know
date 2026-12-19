@@ -46,15 +46,17 @@ part.
 Everything lives in **git**: every change has a history, an author, a date.
 No hosted database, no account, no SaaS.
 
-## 3. v1.0: grep, zero dependencies
+## 3. v1.0: BM25 words + local embeddings, zero dependencies
 
-The CLI is Python 3.10+, standard library only. It calls no model and sends
-nothing over the network. Search is grep: words, not concepts. The right
-choice to start with: no index to build, no service to run, readable results
-(file and line).
+The CLI is Python 3.10+, standard library only. It needs no hosted service and
+sends nothing off the machine. Search is BM25 over a saved word index, fused
+with a local Qwen3-Embedding 0.6B ranking when the local OpenAI-compatible
+endpoint answers; when the endpoint is off, it uses words only. There is no
+index daemon: the word index and the note vectors are rebuilt only when a note
+changes. Results stay readable (file and line).
 
-Declared limit: a question with the wrong words does not find the note. That
-is what the `aliases` frontmatter is for.
+Declared limit: a question with the wrong words can miss the note without the
+embedding ranking. That is what the `aliases` frontmatter is for.
 
 ## 4. Quickstart
 
@@ -196,9 +198,9 @@ does not change.
 
 - **OKF, Open Knowledge Format** — Google Cloud, June 2026: authoritative
   knowledge in markdown inside git, separate from RAG.
-- **Company Brain Starter Kit** by Dileep (MIT): the entry door, the status log,
+- **Company Brain Starter Kit** by <a href="https://github.com/kvsdileep/company-brain-starter-kit">Dileep</a> (MIT): the entry door, the status log,
   the "source and date" rule, "rewrite, don't append". Ideas, not code.
-- **Agent Memory** (Apache-2.0): the external search service we used until 18/12/2026, then removed.
+- **Agent Memory** (<a href="https://github.com/rohitg00/agentmemory">github.com/rohitg00/agentmemory</a>, Apache-2.0): the external search service we used until 18/12/2026, then removed.
 - **Qwen3-Embedding-0.6B** (Apache-2.0): the embedding.
 - **MTPLX**: the local model server on Apple Silicon.
 

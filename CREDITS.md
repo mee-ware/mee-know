@@ -10,7 +10,7 @@ against the project's own page on 2026-12-14.
 - **Project:** https://github.com/kvsdileep/company-brain-starter-kit
 - **Author:** GitHub user kvsdileep (Dileep) — **License:** MIT
 - **mee-know was born as it is.** The notes, the entry door, the status block,
-  grep search with reuse, the four hooks and just-in-time injection already
+  BM25 search with reuse (originally grep), the four hooks and just-in-time injection already
   existed as its own design. Later, in a workshop, we met Dileep's Company
   Brain Starter Kit, and it gave us inspiration to add a few parts (ideas
   only: no code, file or spec text was copied):
@@ -66,7 +66,9 @@ ranking; `grep` skips it.
 - **Node.js standard library only**: the JavaScript hooks import only
   `node:path`, `node:child_process`, `node:fs`, `node:url`.
 - No third-party package and no network call: v1.0 opens no socket and no
-  HTTP endpoint (checked in the code). Search in v1.0 is local `grep`.
+  HTTP endpoint (checked in the code). The embedding endpoint, when configured,
+  is the local OpenAI-compatible server; when it is off the search uses words
+  only (BM25).
 
 ## Hooks written against public agent APIs (none of their code is included)
 

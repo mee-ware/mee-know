@@ -71,9 +71,9 @@ again. mee-know was built to put the warehouse in front of the model at the
 moment it decides — once, the same for every model. It is not a tool the
 model calls: it is a hook that acts before the model decides to search.
 
-Measured on this warehouse (185 notes, 14/12/2026): the whole base is about
-124,000 tokens; one question gets a block of about 800 tokens, 0.6% of it,
-in under 0.2 seconds. Fifty messages a day: the whole note map would cost
+Measured on this warehouse (185 notes, 19/12/2026): the whole base is about
+124,000 tokens; one question gets a block of about 746 tokens, 0.6% of it,
+in about 0.11 seconds. Fifty messages a day: the whole note map would cost
 about 430,000 tokens, the block about 80,000. Run `scripts/misura.py` to
 measure yours.
 
@@ -85,31 +85,28 @@ $12.70; off-peak is half. Prompt caching lowers both rows. The bigger saving
 does not show in the token bill: the model stops re-reading your whole map and
 stops rewriting what you already decided.
 
-Accuracy, 8 known questions on this warehouse (14/12/2026): the note the
-question is about lands first with **word search 1 of 8**, with **local Qwen
-embeddings plus the notes' own aliases 8 of 8** (14/12/2026). On a second, harder set (questions rewritten in colloquial words without the
-technical keywords): 5 of 8 with embeddings, 1 of 8 with words. Five questions
-outside the base return no results at all: a note needs a whole-word match in
-its metadata or text before the semantic ranking can pick it.
+Accuracy on 185 notes and 112 paraphrased Italian questions (19/12/2026), right
+note in top-1 / top-6 / top-40: **word search (BM25) 31 / 55 / 83**; **words plus
+local Qwen3-Embedding 0.6B, fused with the word score, 58 / 87 / 104**. On 8
+questions worded like the notes, word search gets 8/8. Engram on the same notes
+did 30 / 52 / 84 (words) and 37 / 62 / 89 (bge-small).
 
 Run `scripts/misura-precisione.py` with your own
 `prove.tsv` to measure yours.
 
 ## Benchmark
 
-Same model (DeepSeek), same 8 known questions, same 185 notes, 14/12/2026.
-The 2,268 tokens include the instruction around the block; at the time the
-block alone was about 1,600. After the map trim it is about 800.
+Latest run (19/12/2026): 185 notes and 112 paraphrased Italian questions,
+counting where the expected note lands (top-1 / top-6 / top-40):
 
-| | tokens per prompt | right answers | retrieval | model time |
+| setup | top-1 | top-6 | top-40 | ms/question |
 | --- | --- | --- | --- | --- |
-| mee-know block | 2,268 | 7/8 | 0.36 s | 0.65 s |
-| whole note map in the prompt | 8,670 | 8/8 | - | 0.73 s |
+| words only (BM25) | 31 | 55 | 83 | 19 |
+| words + local Qwen3-Embedding 0.6B | 58 | 87 | 104 | 114 |
 
-The map row is what you get without a search step: every note description in
-front of the model, every time. The block row pays a quarter of the tokens for
-the same answer most of the time; the one miss is a question where two notes
-answer equally well.
+On 8 questions worded like the notes, word search gets 8/8. The block averages
+746 tokens per question, down from 2,687 at the start. Run
+`scripts/misura-precisione.py` with your own `prove.tsv` to measure yours.
 
 
 ## Teamwork with no subscription
@@ -125,7 +122,7 @@ already use.
 
 mee-know runs locally on macOS, Windows and Linux with zero cloud lock-in.
 
-- **Instant Search:** powered by default grep, for zero-latency retrieval.
+- **Fast local search:** BM25 word search with a saved index, fused with local Qwen3 embeddings when the endpoint answers.
 - **Local Context:** all files stay on your system.
 - **Optional Embeddings:** supports local Qwen3 embeddings via MLX (MTPLX runtime on Apple Silicon) or any OpenAI-compatible endpoint, without
   external API calls.
@@ -185,7 +182,7 @@ mee-know context "<question>"
      |
      +-- entry door   rules, areas, map of the notes (max 20), chosen area
      +-- status       first 2 sections of STATUS.md
-     +-- results      grep over the notes, up to 6 files, with path and line
+     +-- results      BM25 word search, fused with local Qwen3 embeddings when available, up to 6 files with path and line
      |
      v
 model context
@@ -226,8 +223,10 @@ Four things to know:
 1. **The entry door is generated, not a file.** The engine reads the notes'
    frontmatter (`title`, `description`, `aliases`) and builds the map. Nothing
    to maintain by hand.
-2. **Search is grep.** Words, not concepts. No LLM, no vectors, no network:
-   same input, same output, and you can see what it found.
+2. **Search is BM25 plus local meaning.** A saved word index scores the
+   questions in words (BM25); when the local Qwen3-Embedding 0.6B endpoint
+   answers, its ranking is fused with the word score. When the endpoint is off
+   it uses words only. No network, and you can see what it found.
 3. **Reuse.** `context` saves `{area, mtime, block, terms}` in
    `MEE_KNOW_STATE/last-block.json`. On the next question it reuses the block
    when the area, the folder's modification time and the question's words are
@@ -340,13 +339,13 @@ before you trust it — is in [docs/TUTORIAL.md](docs/TUTORIAL.md).
 
 ## Honest limits
 
-- **No LLM in the default search.** Word search cuts the question into words:
-  a question with the wrong words does not find the right note. That is why
-  notes have `aliases`, and why the local Qwen index exists.
-- **No vectors by default.** Word search needs no index to build, never
-  hallucinates and calls no one. Semantic search is optional: local Qwen3
-  embeddings through an OpenAI-compatible endpoint, and it falls back to words
-  when the endpoint is off.
+- **The word search alone can miss paraphrases.** BM25 cuts the question into
+  words: a question with the wrong words does not find the right note (31/112
+  top-1). That is why notes have `aliases` and why the local Qwen3-Embedding
+  0.6B ranking is fused with the words (58/112 top-1).
+- **Embeddings are local and optional at runtime.** Vectors are saved in
+  `note-vectors.npz` and rebuilt only when a note changes. When the
+  OpenAI-compatible endpoint is off, mee-know falls back to words only.
 - **Reuse is keyed on area + folder mtime + question similarity.** A question
   very close to the previous one can get the previous results; touch a note or
   change the words and it searches again.
@@ -377,13 +376,7 @@ the local Qwen embeddings, how to measure — is in
 
 ## Credits
 
-v1.0 uses no third-party libraries: Python standard library only. The entry-door
-and status-log idea comes from the Company Brain Starter Kit by Dileep (MIT);
-the architecture idea from OKF (Open Knowledge Format, Google Cloud). The wiki-maintenance loop (ingest, query, lint, index, log) is inspired by Andrej Karpathy's "LLM Wiki" (https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f). The
-embedding model of the full system is Qwen3-Embedding-0.6B (Apache-2.0) served
-through a local OpenAI-compatible endpoint; until 18/12/2026 we used Agent
-Memory as an external search service, and we no longer do. Full list in
-[CREDITS.md](CREDITS.md).
+v1.0 uses no third-party libraries: Python standard library only. The entry-door, status-log and date-rule ideas come from the <a href="https://github.com/kvsdileep/company-brain-starter-kit">Company Brain Starter Kit by Dileep</a> (MIT); the architecture idea from OKF (Open Knowledge Format, Google Cloud). <a href="https://github.com/rohitg00/agentmemory">Agent Memory</a> (Apache-2.0) was the external search service we used until 18/12/2026, and we no longer do. The wiki-maintenance loop (ingest, query, lint, index, log) is inspired by Andrej Karpathy's "LLM Wiki" (https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f). The embedding model is Qwen3-Embedding-0.6B (Apache-2.0) served through a local OpenAI-compatible endpoint. Full list in [CREDITS.md](CREDITS.md).
 
 ## License
 
