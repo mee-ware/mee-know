@@ -33,7 +33,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-VERSION = "1.5"
+VERSION = "1.6"
 
 MAP_LIMIT = 20          # door: at most this many notes in the map
 MAX_FILES = 40           # context: at most this many files in the results
