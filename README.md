@@ -380,6 +380,12 @@ the local Qwen embeddings, how to measure — is in
 
 v1.0 uses no third-party libraries: Python standard library only. The entry-door, status-log and date-rule ideas come from the <a href="https://github.com/kvsdileep/company-brain-starter-kit">Company Brain Starter Kit by Dileep</a> (MIT); the architecture idea from OKF (Open Knowledge Format, Google Cloud). <a href="https://github.com/rohitg00/agentmemory">Agent Memory</a> (Apache-2.0) was the external search service we used until 18/12/2026, and we no longer do. The wiki-maintenance loop (ingest, query, lint, index, log) is inspired by Andrej Karpathy's "LLM Wiki" (https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f). The embedding model is Qwen3-Embedding-0.6B (Apache-2.0) served through a local OpenAI-compatible endpoint. Full list in [CREDITS.md](CREDITS.md).
 
+## How it was built
+
+The first version was written with Claude (Claude Code). Most of the later work
+was with DeepSeek; Codex had a smaller part, and Gemini too. The code is plain
+Python and checks itself with `bash scripts/check.sh`.
+
 ## License
 
 MIT for the mee-know code. Third-party parts keep their own license.
