@@ -374,6 +374,35 @@ class MeeKnowTest(unittest.TestCase):
         self.assertEqual(out.returncode, 1)
         self.assertIn("ingest is off", out.stdout)
 
+    def test_12_conflicts_finds_similar_note(self) -> None:
+        new = self.memory / "refunds-rule.md"
+        new.write_text(
+            "---\nname: refunds-rule\ndescription: how refunds work now\n---\n\n"
+            "# Refunds\n\nInstead of a full refund the deposit is kept.\n",
+            encoding="utf-8",
+        )
+        out = self.run_cli("conflicts", str(new))
+        self.assertEqual(out.returncode, 0, self.both(out))
+        self.assertIn("payments-refunds.md", out.stdout)
+        self.assertIn("parole di cambio", out.stdout)
+
+    def test_12b_conflicts_recent_is_silent_first_and_flags_after_change(self) -> None:
+        first = self.run_cli("conflicts")
+        self.assertEqual(first.returncode, 0)
+        self.assertEqual(first.stdout.strip(), "")
+        time.sleep(0.02)
+        note = self.memory / "refunds-new.md"
+        note.write_text(
+            "---\nname: refunds-new\ndescription: refund rules replaced\n---\n\n"
+            "# Refunds\n\nNo longer a full refund for every booking.\n",
+            encoding="utf-8",
+        )
+        second = self.run_cli("conflicts", "--recent")
+        self.assertIn("refunds-new.md", second.stdout)
+        self.assertIn("payments-refunds.md", second.stdout)
+        third = self.run_cli("conflicts", "--recent")
+        self.assertEqual(third.stdout.strip(), "")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

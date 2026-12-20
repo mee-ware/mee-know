@@ -270,6 +270,7 @@ default).
 | `mee-know status` | Summary: notes folder, note count, areas, status file, state folder, session gate, last saved block. |
 | `mee-know review` | Optional human review: lists notes changed since your last confirmation, with date and title. `--ok` confirms them all. Nothing is injected and nothing blocks. |
 | `mee-know lint [--json]` | Checks the notes: broken `[[links]]`, missing name/title or description, duplicate names and orphan notes. Exits 1 on broken links or missing frontmatter. |
+| `mee-know conflicts [FILE ...] [--recent] [--all]` | Lists notes similar to the given note (or to notes changed since the last check), so a contradiction is seen before it is forgotten. Read-only; it never writes or blocks. The Claude Code hook `controlla-simili.py` runs it after Write/Edit on a note. |
 | `mee-know log [message ...]` | Appends a dated line to `.mee-log/log.md`; with no message it shows the last lines. The folder starts with a dot, so the log is never a note. |
 | `mee-know ingest FILE` | Optional and off by default: asks a local chat model to turn one source file into notes. Needs `MEE_KNOW_CHAT_URL` and `MEE_KNOW_CHAT_MODEL`; no cloud, no key required. |
 
@@ -289,6 +290,10 @@ limit, a safety rule, a "do not touch this" warning. No match, no cost.
 ## Optional: human review
 
 Rules change daily. `mee-know review` shows the notes written since the last time you looked (path, date, title); `mee-know review --ok` marks them as seen. It is optional: nothing is injected, nothing blocks, and the hooks never wait for a human.
+
+### Contradictions: similar notes at save time
+
+Superseding is explicit: the new note is written first, the old one gets `status: superseded` in the same change with a date and a pointer, and search skips it. To catch an implicit contradiction earlier, `mee-know conflicts <file>` lists the notes that talk about the same things as the note just written, with the words they share; `mee-know conflicts` checks the notes changed since the last check and `mee-know conflicts --all` checks every note. It only flags candidates: the model or the person reads them and, if one contradicts, marks the old note superseded. With the `controlla-simili.py` hook in Claude Code the check runs by itself after Write or Edit on a note.
 
 ## Keeping the notes healthy: lint and log
 
@@ -358,6 +363,7 @@ before you trust it — is in [docs/TUTORIAL.md](docs/TUTORIAL.md).
   open the gate by itself: `search` or `mark` does.
 - **It does not remove bugs.** It removes blind edits and repeated searches.
   Tests are still necessary.
+- **Implicit contradictions are flagged, not judged.** `mee-know conflicts` points at the notes that overlap with a new note using the words and the local embeddings; it does not read them with a model. Deciding whether the old note is now wrong, and marking it superseded, is still the job of the person or the agent.
 - **The memory belongs to whoever writes it.** A badly written note is noise in
   every answer. Better a few short notes than an archive.
 - **Requirements:** the CLI needs Python 3.10+ and nothing else; the OpenCode

@@ -944,6 +944,60 @@ def cmd_mark(args: argparse.Namespace) -> int:
     return 0
 
 
+def _build_page(area: str) -> str:
+    paths = _note_paths(area, use_areas=True)[:60]
+    lines = [f"# Pagina {area}", f"Generated: {time.strftime('%d/%m %H:%M')}", ""]
+    for path in paths:
+        meta, body = _split_frontmatter(_read(path))
+        title = meta.get("title") or _first_heading(body) or path.stem
+        desc = meta.get("description", "").strip()
+        rel = _rel(path)
+        if desc:
+            lines.append(f"- {rel} \u00b7 {title} \u2014 {desc}")
+        else:
+            lines.append(f"- {rel} \u00b7 {title}")
+    return "\n".join(lines)
+
+
+def cmd_pagine(args: argparse.Namespace) -> int:
+    areas = [args.area] if getattr(args, "area", None) else _areas()
+    if not areas:
+        print("mee-know: no areas found", file=sys.stderr)
+        return 0
+    pages = []
+    for area in areas:
+        pagedir = STATE_DIR / "pagine"
+        pagefile = pagedir / f"{area}.md"
+        paths = _note_paths(area, use_areas=True)
+        area_mt = 0.0
+        for p in paths:
+            try:
+                mt = os.stat(p).st_mtime
+                if mt > area_mt:
+                    area_mt = mt
+            except OSError:
+                pass
+        reused = False
+        text = ""
+        try:
+            if pagefile.exists():
+                if pagefile.stat().st_mtime >= area_mt:
+                    text = pagefile.read_text(encoding="utf-8")
+                    reused = True
+        except OSError:
+            pass
+        if not reused:
+            text = _build_page(area)
+            try:
+                pagedir.mkdir(parents=True, exist_ok=True)
+                pagefile.write_text(text, encoding="utf-8")
+            except OSError:
+                pass
+        pages.append(text)
+    print("\n\n".join(pages))
+    return 0
+
+
 def cmd_status(args: argparse.Namespace) -> int:
     session = _session_name(args)
     state = _session_state(session)
@@ -1189,6 +1243,156 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     return 0
 
 
+
+# --------------------------------------------------------------------------- #
+# conflicts: note simili da controllare quando si scrive una nota
+# --------------------------------------------------------------------------- #
+
+CONTRAST_MARKERS = (
+    "non piu", "non più", "invece", "al posto di", "sostituit", "superat", "superseded",
+    "cambiato", "cambia", "da ora", "da adesso", "no longer", "instead of", "replaced",
+    "switched", "changed to", "never again",
+)
+
+
+def _rel_of(path: Path) -> str:
+    """Relative path even when the caller passes /private/tmp and BASE is /tmp."""
+    try:
+        real = path.resolve()
+    except OSError:
+        real = path
+    for base in (BASE.resolve(), BASE):
+        try:
+            return str(real.relative_to(base))
+        except ValueError:
+            continue
+    return _rel(path)
+
+
+def _conflict_query(text: str) -> tuple[str, str]:
+    """Testo per cercare note simili: prima titolo e descrizione, poi il corpo."""
+    meta, body = _split_frontmatter(text)
+    heading = _first_heading(body)
+    testa = " ".join(str(v) for v in (meta.get("name"), meta.get("title"), meta.get("description"), heading) if v)
+    coda = body[:3000]
+    return (testa + "\n" + coda).strip(), body
+
+
+def _conflict_candidates(path: Path, limit: int = 5) -> tuple[list[dict], list[str]]:
+    text = _read(path)
+    rel = _rel_of(path)
+    query, body = _conflict_query(text)
+    testa, _, coda = query.partition("\n")
+    termini = _terms(testa)
+    for t in _terms(coda):
+        if t not in termini:
+            termini.append(t)
+    termini = termini[:16]
+    punteggi: dict[str, float] = {}
+    for rank, (r, _n, _t) in enumerate(_word_rank(termini)):
+        if r == rel:
+            continue
+        punteggi[r] = punteggi.get(r, 0.0) + 10.0 / (rank + 1)
+    nomi = _semantic_files(query[:2000]) if BACKEND in ("semantic", "auto") else None
+    if nomi:
+        for rank, r in enumerate(nomi):
+            if r == rel:
+                continue
+            punteggi[r] = punteggi.get(r, 0.0) + 20.0 / (rank + 1)
+    fuori: list[dict] = []
+    for r, _sc in sorted(punteggi.items(), key=lambda x: (-x[1], x[0]))[:limit]:
+        altra = BASE / r
+        t = _read(altra)
+        if not t:
+            continue
+        m, _b = _split_frontmatter(t)
+        tok_altra = set(re.findall(r"[a-z0-9]+", _fold(t)))
+        comuni = [x for x in termini if _fold(x) in tok_altra][:5]
+        fuori.append({
+            "path": r,
+            "name": m.get("name") or altra.stem,
+            "description": m.get("description", ""),
+            "shared": comuni,
+        })
+    basso = body.casefold()
+    segnali = [w for w in CONTRAST_MARKERS if w in basso]
+    return fuori, segnali[:4]
+
+
+def _conflict_block(rel: str, candidati: list[dict], segnali: list[str]) -> str:
+    righe = [f"simili a {rel}:"]
+    if not candidati:
+        righe.append("  nessuna nota simile")
+        return "\n".join(righe)
+    for c in candidati:
+        desc = c["description"] or ""
+        comuni = (", ".join(c["shared"]) if c["shared"] else "")
+        righe.append(f"  - {c['path']}: {c['name']}" + (f" ({desc})" if desc else "") +
+                     (f" [parole comuni: {comuni}]" if comuni else ""))
+    righe.append("  Se una di queste dice il contrario, la nota nuova si scrive per prima e nella")
+    righe.append("  stessa modifica la vecchia si segna superseded con data e rimando; poi la ricerca la salta.")
+    if segnali:
+        righe.append("  La nota contiene parole di cambio (" + ", ".join(segnali) + "): controlla le note qui sopra.")
+    return "\n".join(righe)
+
+
+def cmd_conflicts(args: argparse.Namespace) -> int:
+    limit = max(1, int(args.limit))
+    rapporti: list[tuple[str, list[dict], list[str]]] = []
+    if args.files:
+        for name in args.files:
+            path = Path(name).expanduser().resolve()
+            rel = _rel_of(path)
+            if not path.is_file() or not str(rel).endswith(".md"):
+                print(f"conflicts: file non trovato o non nota: {name}")
+                continue
+            candidati, segnali = _conflict_candidates(path, limit)
+            rapporti.append((rel, candidati, segnali))
+    else:
+        stato_file = STATE_DIR / "conflicts-seen.json"
+        try:
+            visto = json.loads(stato_file.read_text(encoding="utf-8"))
+            if not isinstance(visto, dict):
+                visto = {}
+        except Exception:
+            visto = {}
+        primo_giro = not stato_file.exists()
+        for path in _note_paths("."):
+            rel = _rel(path)
+            try:
+                mtime = os.stat(path).st_mtime
+            except OSError:
+                continue
+            if args.all or visto.get(rel) != mtime:
+                candidati, segnali = _conflict_candidates(path, limit)
+                if candidati or args.all:
+                    rapporti.append((rel, candidati, segnali))
+        try:
+            STATE_DIR.mkdir(parents=True, exist_ok=True)
+            nuovo = {}
+            for path in _note_paths("."):
+                try:
+                    nuovo[_rel(path)] = os.stat(path).st_mtime
+                except OSError:
+                    pass
+            tmp = stato_file.with_name(stato_file.name + ".tmp")
+            tmp.write_text(json.dumps(nuovo, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, stato_file)
+        except OSError:
+            pass
+        if primo_giro and not args.all:
+            rapporti = []
+    if args.json:
+        print(json.dumps([
+            {"note": rel, "similar": candidati, "markers": segnali}
+            for rel, candidati, segnali in rapporti
+        ], ensure_ascii=False, indent=2))
+        return 0
+    for rel, candidati, segnali in rapporti:
+        print(_conflict_block(rel, candidati, segnali))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="mee-know",
@@ -1231,6 +1435,13 @@ def build_parser() -> argparse.ArgumentParser:
     status.add_argument("--session", default=None)
     status.set_defaults(func=cmd_status)
 
+    pagine = sub.add_parser(
+        "pagine",
+        help="print the static page of an area, built from its notes (no model)",
+    )
+    pagine.add_argument("area", nargs="?", default=None)
+    pagine.set_defaults(func=cmd_pagine)
+
     lint = sub.add_parser("lint", help="check broken [[links]], missing frontmatter, duplicate names and orphans")
     lint.add_argument("--json", action="store_true", help="print one JSON object")
     lint.add_argument("--limit", type=int, default=20, help="max items shown per section")
@@ -1240,6 +1451,17 @@ def build_parser() -> argparse.ArgumentParser:
     log.add_argument("message", nargs="*")
     log.add_argument("--lines", type=int, default=20, help="lines shown when no message is given")
     log.set_defaults(func=cmd_log)
+
+    conflicts = sub.add_parser(
+        "conflicts",
+        help="show notes similar to one note or to the notes changed since the last check, to catch contradictions",
+    )
+    conflicts.add_argument("files", nargs="*", help="note to check (default: notes changed since the last check)")
+    conflicts.add_argument("--recent", action="store_true", help="check only notes changed since the last check")
+    conflicts.add_argument("--all", action="store_true", help="check every note now")
+    conflicts.add_argument("--limit", type=int, default=5, help="max similar notes shown for each note")
+    conflicts.add_argument("--json", action="store_true", help="print one JSON object")
+    conflicts.set_defaults(func=cmd_conflicts)
 
     ingest = sub.add_parser("ingest", help="optional: turn one source file into notes with a local chat model")
     ingest.add_argument("file")

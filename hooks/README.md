@@ -148,3 +148,37 @@ prepends the block before the user message, and its prompt builder calls
 Freehand also runs the Claude Code hooks bridge
 (`~/.freehand/hooks/freehand-claude.py`), so the Claude Code hook above works
 there as well. No `AGENTS.md` instruction is needed.
+
+
+## Contradictions (optional, Claude Code)
+
+`controlla-simili.py` is a PostToolUse hook: after Write or Edit on a markdown
+note it runs `mee-know conflicts <file>` and adds the list of similar notes as
+additionalContext, so the model can mark the old note superseded if the new one
+contradicts it. It never blocks.
+
+```bash
+cp hooks/claude-code/controlla-simili.py "$HOME/.claude/hooks/controlla-simili.py"
+```
+
+Add it to `$HOME/.claude/settings.json` under `hooks.PostToolUse` with the
+matcher `Edit|Write|MultiEdit`:
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$HOME/.claude/hooks/controlla-simili.py\"",
+            "timeout": 35
+          }
+        ]
+      }
+    ]
+  }
+}
+```
