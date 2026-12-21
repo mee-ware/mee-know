@@ -400,3 +400,6 @@ MIT for the mee-know code. Third-party parts keep their own license.
 
 - Claude Code (Anthropic)
 - DeepSeek
+- OpenMausBot
+- Codex (OpenAI)
+- Freehand
