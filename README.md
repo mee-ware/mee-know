@@ -395,3 +395,8 @@ Python and checks itself with `bash scripts/check.sh`.
 ## License
 
 MIT for the mee-know code. Third-party parts keep their own license.
+
+## Contributors
+
+- Claude Code (Anthropic)
+- DeepSeek
