@@ -194,6 +194,14 @@ there is more bandwidth and memory: you can keep a bigger embedding or a faster
 local LLM, but the small Qwen is the baseline for everyone and the architecture
 does not change.
 
+### Contributors
+
+- Claude Code (Anthropic)
+- DeepSeek
+- OpenMausBot
+- Codex (OpenAI)
+- Freehand
+
 ## 8. Credits
 
 - **OKF, Open Knowledge Format** — Google Cloud, June 2026: authoritative
