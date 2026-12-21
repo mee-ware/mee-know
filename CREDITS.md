@@ -1,3 +1,11 @@
+# Contributors
+
+- Claude Code (Anthropic)
+- DeepSeek
+- OpenMausBot
+- Codex (OpenAI)
+- Freehand
+
 # Credits
 
 Rule: a project appears here only if its code is really present in this
