@@ -23,6 +23,11 @@ against the project's own page on 2026-12-14.
   the matching notes in front of the model before it answers, so the agent
   does not have to ask for them.
 
+## Ideas from the Karpathy LLM Wiki thread
+
+- **Alireza Abbasi** — GitHub user alirezabbasi, https://github.com/alirezabbasi/rdase — RDASE (Repository-Driven Agentic Software Engineering) and its **Desk**: one Markdown file (desk/START.md) with the task, what done looks like, links to decisions, tests and evidence, and the next step. In mee-know the Desk sits at the top of the always-injected status block, rewritten at each step. Inspiration only, no code copied. No standard license declared on the repository.
+- **RealMonoid** — GitHub user RealMonoid, comment on the same gist — his four problems (knowledge drift and circular evidence, contradictions as knowledge, connections across disciplines, a high search score does not mean an answer): led to note type and source fields (an AI synthesis never counts as evidence) and to keeping explicit superseding beside candidate contradictions flagged at save time. Inspiration only, no code copied.
+
 ## Part of the OpenMausBot system
 
 - mee-know is developed and run inside **OpenMausBot**, the person's own agent
