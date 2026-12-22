@@ -33,7 +33,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-VERSION = "1.6"
+VERSION = "1.7"
 
 MAP_LIMIT = 20          # door: at most this many notes in the map
 MAX_FILES = 40           # context: at most this many files in the results
@@ -323,7 +323,9 @@ def _status_lines(area: str = "") -> list[str]:
         cut = cut[:p + 1] if p > limite // 2 else cut
         return cut.rstrip() + " [...]"
     out = ["", STATUS_HEADER, ""]
-    out.append(_corta(sections[0]))
+    # 20/12/2026: la prima sezione (la Desk del lavoro in corso) arriva intera fino a 700
+    # caratteri: a 350 perdeva il prossimo passo.
+    out.append(_corta(sections[0], 700))
     for section in sections[1:]:
         out.extend(["", _corta(section)])
     return out

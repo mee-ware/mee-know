@@ -182,3 +182,19 @@ matcher `Edit|Write|MultiEdit`:
   }
 }
 ```
+
+## cattura-note.py (Stop, 22/12/2026)
+
+`cattura-note.py` is a Stop hook: at the end of each turn it reads the last
+user message and the last assistant reply from the transcript, asks a free
+model (Groq `openai/gpt-oss-120b`, key in `~/.groq-key`) for durable facts,
+rules, decisions or procedures, and writes up to two markdown notes into
+`MEE_KNOW_DIR` (frontmatter `name`, `description`, `metadata.cattura: automatica`).
+It skips notes that already exist or look too similar, never blocks and never
+raises, and keeps a fingerprint per session under `MEE_KNOW_STATE/cattura-note`
+so the same exchange is not written twice.
+
+    cp hooks/claude-code/cattura-note.py "$HOME/.claude/hooks/cattura-note.py"
+
+It is called by the Stop wrapper (`stop-unico.py` in this machine) so it runs
+on Claude Code and on every engine bridged to the same Stop hooks.
