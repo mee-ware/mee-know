@@ -100,6 +100,14 @@ a{color:var(--acc)}
 </ul>
 <p class="note">The maintenance loop (ingest, query, lint, index, log) comes from Andrej Karpathy's LLM Wiki idea file. We use it without Obsidian: the hook injects the notes before the model answers.</p>
 
+<h2>Change log: 22 December</h2>
+<ul>
+<li>New end-of-turn note capture: a Stop hook reads the last question and the last answer, asks a free model (Groq <code>gpt-oss-120b</code>) for a durable fact, rule, decision or procedure, and writes up to two markdown notes into the notes folder. It skips existing or similar notes, keeps a fingerprint per session so the same exchange is not written twice, and never blocks the turn.</li>
+<li>Same capture on Claude Code, Freehand, DSH (<code>hooks/dsh/cattura-note-dsh.py</code>) and OpenCode (on <code>session.idle</code>).</li>
+<li>The first status section (the Desk) keeps up to 700 characters instead of 350.</li>
+</ul>
+<p class="note">A discussion that stays only in the chat is lost: the notes folder is all the search can see. This closes that gap.</p>
+
 <h2>Where this started: Agent Memory and Dileep's kit</h2>
 <p>The first version of mee-know searched with plain grep and an HTTP embedding service called <a href="https://github.com/rohitg00/agentmemory">Agent Memory</a>. On 14 December we compared it with the <a href="https://github.com/kvsdileep/company-brain-starter-kit">Company Brain Starter Kit shared by Dileep</a>: the same 8 questions, the same 183 notes, the same model answering (DeepSeek chat, temperature 0). This is history: today the search is BM25 with a saved word index, fused with local Qwen3-Embedding 0.6B vectors, and grep is only a fallback.</p>
 <table>
