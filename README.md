@@ -252,6 +252,8 @@ default).
 | `MEE_KNOW_STATE` | `~/.local/state/mee-know` | Where `last-block.json` (reuse) and the gate state live. |
 | `MEE_KNOW_AREAS` | subfolders of `MEE_KNOW_DIR` that hold notes | The areas, comma-separated. |
 | `MEE_KNOW_MAX_AGE_DAYS` | `7` | A saved block older than N days is discarded and the search runs again. |
+| `MEE_KNOW_MAX_BYTES` | `12000` | Byte cap of the block `context` prints: over the cap it is cut at a line boundary and says so. `0` removes the cap. |
+| `MEE_KNOW_SOURCE_ROOT` | (empty) | Folder of the files notes describe: relative `source:` paths are resolved from here. |
 | `MEE_KNOW_BACKEND` | `auto` | How search works: `auto` fuses BM25 words with the local embedding ranking when the endpoint answers, otherwise uses words only; `grep` forces words; `semantic` forces the meaning ranking. |
 | `MEE_KNOW_EMBED_URL` | `http://127.0.0.1:8000/v1/embeddings` | OpenAI-compatible endpoint of the local embedding model. |
 | `MEE_KNOW_EMBED_MODEL` | `text-embedding-qwen3-embedding-0.6b` | Model name sent to the endpoint. |
@@ -269,7 +271,8 @@ default).
 | `mee-know mark` | Marks the session as "searched". |
 | `mee-know status` | Summary: notes folder, note count, areas, status file, state folder, session gate, last saved block. |
 | `mee-know review` | Optional human review: lists notes changed since your last confirmation, with date and title. `--ok` confirms them all. Nothing is injected and nothing blocks. |
-| `mee-know lint [--json]` | Checks the notes: broken `[[links]]`, missing name/title or description, duplicate names and orphan notes. Exits 1 on broken links or missing frontmatter. |
+| `mee-know lint [--json]` | Checks the notes: broken `[[links]]`, missing name/title or description, duplicate names, orphan notes and stale sources. Exits 1 on broken links, missing frontmatter or stale sources. |
+| `mee-know link NOTE SOURCE` | Records in the note's frontmatter the file it describes (`source`) and its sha256 (`source_hash`). When that file changes, the note is stale and stays out of search. |
 | `mee-know conflicts [FILE ...] [--recent] [--all]` | Lists notes similar to the given note (or to notes changed since the last check), so a contradiction is seen before it is forgotten. Read-only; it never writes or blocks. The Claude Code hook `controlla-simili.py` runs it after Write/Edit on a note. |
 | `mee-know log [message ...]` | Appends a dated line to `.mee-log/log.md`; with no message it shows the last lines. The folder starts with a dot, so the log is never a note. |
 | `mee-know ingest FILE` | Optional and off by default: asks a local chat model to turn one source file into notes. Needs `MEE_KNOW_CHAT_URL` and `MEE_KNOW_CHAT_MODEL`; no cloud, no key required. |
@@ -286,6 +289,29 @@ trigger: deepseek|openrouter|max_tokens
 When the question matches, the note's text goes into the block before the
 results, no search needed. It is for the rules you never want missed: a token
 limit, a safety rule, a "do not touch this" warning. No match, no cost.
+
+## Notes that follow their source
+
+A note can be tied to the file it describes:
+
+```
+mee-know link memory/rules/discount.md src/lib/slots.ts
+```
+
+This writes `source:` and `source_hash:` (the sha256 of the file) in the note's
+frontmatter. On every search the hash is checked: when the file changed or
+disappeared the note is stale, stays out of the block and its map, and
+`mee-know lint` lists it. Run `mee-know link` again after reading the note and
+rewriting it. Notes without `source_hash` are never checked. (Idea from Flint,
+see CREDITS.md.)
+
+## Byte cap of the injected block
+
+`context` prints at most `MEE_KNOW_MAX_BYTES` UTF-8 bytes (12000 by default):
+when the door, the trigger notes and the results go over, the block is cut at a
+line boundary and its last line says the cap was reached. The full block is
+still saved in `last-block.json`; only what is injected is cut. `0` removes
+the cap.
 
 ## Optional: human review
 

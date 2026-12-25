@@ -403,6 +403,80 @@ class MeeKnowTest(unittest.TestCase):
         third = self.run_cli("conflicts", "--recent")
         self.assertEqual(third.stdout.strip(), "")
 
+    # -- 13. notes that follow their source ----------------------------
+
+    def test_13_note_goes_stale_when_source_changes(self) -> None:
+        source = self.base / "slots.ts"
+        source.write_text("const discount = 30;\n", encoding="utf-8")
+        note = self.memory / "discount-rule.md"
+        note.write_text(
+            "---\ntitle: Discount rule\ndescription: how the discount is picked\n---\n\n"
+            "The discount comes from the slots source file.\n",
+            encoding="utf-8",
+        )
+        linked = self.run_cli("link", str(note), str(source))
+        self.assertEqual(linked.returncode, 0, self.both(linked))
+        self.assertIn("source_hash:", note.read_text(encoding="utf-8"))
+        hit = self.context("discount rule")
+        self.assertIn("discount-rule.md", hit.stdout)
+        source.write_text("const discount = 10;\n", encoding="utf-8")
+        self.env["MEE_KNOW_DEBUG"] = "1"
+        gone = self.context("discount rule")
+        self.assertEqual(gone.returncode, 0)
+        self.assertNotIn("discount-rule.md", gone.stdout)
+        self.assertIn("1 stale-source note(s) excluded", gone.stderr)
+        lint = self.run_cli("lint", "--json")
+        report = json.loads(lint.stdout)
+        self.assertEqual(len(report["stale_sources"]), 1)
+        self.assertIn("discount-rule.md", report["stale_sources"][0])
+        self.assertEqual(lint.returncode, 1)
+        restamped = self.run_cli("link", str(note), str(source))
+        self.assertEqual(restamped.returncode, 0, self.both(restamped))
+        back = self.context("discount rule")
+        self.assertIn("discount-rule.md", back.stdout)
+
+    def test_13b_relative_source_uses_source_root(self) -> None:
+        src_dir = self.base / "progetto"
+        src_dir.mkdir()
+        (src_dir / "regola.ts").write_text("const x = 1;\n", encoding="utf-8")
+        note = self.memory / "relative-rule.md"
+        note.write_text(
+            "---\ntitle: Relative rule\ndescription: follows a relative source\n---\n\nRule text.\n",
+            encoding="utf-8",
+        )
+        self.env["MEE_KNOW_SOURCE_ROOT"] = str(self.base)
+        linked = self.run_cli("link", str(note), "progetto/regola.ts")
+        self.assertEqual(linked.returncode, 0, self.both(linked))
+        self.assertIn("source: progetto/regola.ts", note.read_text(encoding="utf-8"))
+        clean = self.run_cli("lint", "--json")
+        self.assertEqual(json.loads(clean.stdout)["stale_sources"], [])
+        (src_dir / "regola.ts").write_text("const x = 2;\n", encoding="utf-8")
+        stale = self.run_cli("lint", "--json")
+        self.assertEqual(len(json.loads(stale.stdout)["stale_sources"]), 1)
+
+    # -- 14. byte cap of the injected block ----------------------------
+
+    def test_14_block_is_cut_at_the_byte_cap(self) -> None:
+        (self.memory / "big-trigger.md").write_text(
+            "---\ntitle: Big rule\ntrigger: booking\ndescription: big rule\n---\n\n"
+            + ("rule line\n" * 400),
+            encoding="utf-8",
+        )
+        self.env["MEE_KNOW_MAX_BYTES"] = "1500"
+        out = self.context("booking deposit", "--json")
+        self.assertEqual(out.returncode, 0)
+        block = json.loads(out.stdout)["block"]
+        self.assertLessEqual(len(block.encode("utf-8")), 1500)
+        self.assertIn("block cut at 1500 bytes", block)
+        plain = self.context("booking deposit")
+        self.assertLessEqual(len(plain.stdout.encode("utf-8")), 1501)
+
+    def test_14b_no_cut_under_the_cap(self) -> None:
+        out = self.context("booking deposit", "--json")
+        block = json.loads(out.stdout)["block"]
+        self.assertLessEqual(len(block.encode("utf-8")), 12000)
+        self.assertNotIn("block cut", block)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

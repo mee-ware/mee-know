@@ -66,6 +66,13 @@ ranking; `grep` skips it.
 
 ## Also inspired by
 
+- **Flint** — https://github.com/JustVugg/flint — Apache-2.0, Copyright 2026
+  JustVugg. Ideas only, no code copied: a memory tied to the file it describes,
+  skipped when that file changes (our `source` / `source_hash` frontmatter,
+  `mee-know link` and the stale check in `lint`), and a byte cap on what goes
+  into the context (our `MEE_KNOW_MAX_BYTES`). Read on 25/12/2026 at commit
+  610f68a.
+
 - **Open Knowledge Format (OKF)** — Google Cloud, spec v0.1 published in June
   2026: https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf
   — authoritative knowledge as plain markdown in git, kept separate from RAG.

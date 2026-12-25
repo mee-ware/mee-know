@@ -22,6 +22,7 @@ import argparse
 import bisect
 import pickle
 from collections import Counter
+import hashlib
 import json
 import os
 import re
@@ -33,7 +34,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-VERSION = "1.7"
+VERSION = "1.8"
 
 MAP_LIMIT = 20          # door: at most this many notes in the map
 MAX_FILES = 40           # context: at most this many files in the results
@@ -97,6 +98,10 @@ try:
     MAX_AGE_DAYS = max(0, int(_env("MEE_KNOW_MAX_AGE_DAYS", "7")))
 except ValueError:
     MAX_AGE_DAYS = 7
+try:
+    MAX_BYTES = max(0, int(_env("MEE_KNOW_MAX_BYTES", "12000")))
+except ValueError:
+    MAX_BYTES = 12000
 
 
 # --------------------------------------------------------------------------- #
@@ -155,6 +160,9 @@ def _note_paths(area: str = ".", use_areas: bool = True) -> list[Path]:
         if _is_superseded(path):
             _SUPERSEDED_SKIPPED.add(str(path))
             continue
+        if _is_source_stale(path):
+            _STALE_SKIPPED.add(str(path))
+            continue
         found.append(path)
     found.sort(key=lambda p: (len(p.relative_to(BASE).parts), _rel(p).lower()))
     return found
@@ -170,6 +178,49 @@ def _is_superseded(path: Path) -> bool:
         return False
     meta, _ = _split_frontmatter(text)
     return meta.get("status", "").strip().casefold() in ("superseded", "obsoleta", "obsoleto")
+
+
+_STALE_SKIPPED: set[str] = set()
+
+
+def _source_path(meta: dict[str, str], note: Path) -> Path | None:
+    """The file a note describes: absolute, or under MEE_KNOW_SOURCE_ROOT, or
+    next to the note."""
+    raw = (meta.get("source") or "").strip()
+    if not raw:
+        return None
+    path = Path(raw).expanduser()
+    if path.is_absolute():
+        return path
+    root = _env("MEE_KNOW_SOURCE_ROOT")
+    if root:
+        return Path(root).expanduser() / path
+    return note.parent / path
+
+
+def _source_digest(path: Path) -> str:
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return ""
+
+
+def _source_stale(meta: dict[str, str], note: Path) -> bool:
+    """A note with source and source_hash is stale when the file it describes
+    changed or disappeared (idea from Flint, 25/12/2026)."""
+    expected = (meta.get("source_hash") or "").strip().lower()
+    src = _source_path(meta, note)
+    if not expected or src is None:
+        return False
+    return _source_digest(src) != expected
+
+
+def _is_source_stale(path: Path) -> bool:
+    text = _read(path)
+    if not text or "source_hash" not in text:
+        return False
+    meta, _ = _split_frontmatter(text)
+    return _source_stale(meta, path)
 
 
 def _split_frontmatter(text: str) -> tuple[dict[str, str], str]:
@@ -550,6 +601,14 @@ def _scan_semantic(question: str, terms: list[str]) -> list[tuple[str, int, str]
 def _folder_mtime(files: list[Path]) -> float:
     """Cache stamp: folder, note folders, notes and the status file."""
     targets = [BASE, *files, *(p.parent for p in files)]
+    for path in files:
+        text = _read(path)
+        if not text or "source:" not in text:
+            continue
+        meta, _ = _split_frontmatter(text)
+        src = _source_path(meta, path)
+        if src is not None:
+            targets.append(src)
     if STATUS_FILE.exists():
         targets.append(STATUS_FILE)
     stamps: list[float] = []
@@ -627,6 +686,30 @@ def _render(question: str, area: str, terms: list[str],
         lines.extend(triggered)
     lines.extend(_results_lines(question, terms, matches))
     return "\n".join(lines)
+
+
+def _cap_block(block: str) -> str:
+    """Byte cap of the injected block: MEE_KNOW_MAX_BYTES (0 = no cap).
+    When the block is over, it is cut at a line boundary and the last line
+    says so (idea from Flint, 25/12/2026)."""
+    if MAX_BYTES <= 0:
+        return block
+    data = block.encode("utf-8")
+    if len(data) <= MAX_BYTES:
+        return block
+    note = f"\n... [mee-know: block cut at {MAX_BYTES} bytes (MEE_KNOW_MAX_BYTES)]\n"
+    if MAX_BYTES <= len(note.encode("utf-8")):
+        return data[:MAX_BYTES].decode("utf-8", errors="ignore")
+    room = MAX_BYTES - len(note.encode("utf-8"))
+    out: list[str] = []
+    used = 0
+    for line in block.splitlines():
+        size = len(line.encode("utf-8")) + 1
+        if used + size > room:
+            break
+        out.append(line)
+        used += size
+    return "\n".join(out) + note
 
 
 
@@ -747,6 +830,7 @@ def _find(question: str) -> list[tuple[str, int, str]]:
 def _build_context(question: str, cached: dict) -> tuple[str, str, list[tuple[str, int, str]]]:
     """Search the whole memory, pick the area from the results, render the block."""
     _SUPERSEDED_SKIPPED.clear()
+    _STALE_SKIPPED.clear()
     terms = _terms(question)
     matches = _find(question)
     area = _final_area(question, cached, matches)
@@ -860,7 +944,7 @@ def cmd_context(args: argparse.Namespace) -> int:
             and _similar(terms, cached.get("terms"))
         )
         if reused:
-            block = str(cached["block"])
+            block = _cap_block(str(cached["block"]))
             _set_session(_session_name(args), "ready")
             if mode_json:
                 print(json.dumps(
@@ -876,7 +960,10 @@ def cmd_context(args: argparse.Namespace) -> int:
         block, area, matches = _build_context(question, cached)
         if _SUPERSEDED_SKIPPED and os.environ.get("MEE_KNOW_DEBUG"):
             print(f"mee-know: {len(_SUPERSEDED_SKIPPED)} superseded note(s) excluded", file=sys.stderr)
+        if _STALE_SKIPPED and os.environ.get("MEE_KNOW_DEBUG"):
+            print(f"mee-know: {len(_STALE_SKIPPED)} stale-source note(s) excluded", file=sys.stderr)
         error = _write_cache(area, mtime, block, terms, session)
+        block = _cap_block(block)
         _set_session(_session_name(args), "ready")
         if error:
             print(f"mee-know: cannot save state ({error})", file=sys.stderr)
@@ -1080,11 +1167,14 @@ def _lint_report() -> dict:
     paths = _lint_paths()
     notes: dict[str, tuple[Path, dict[str, str], str]] = {}
     missing: list[str] = []
+    stale: list[str] = []
     for path in paths:
         text = _read(path)
         meta, body = _split_frontmatter(text)
         if not (meta.get("name") or meta.get("title")) or not meta.get("description"):
             missing.append(_rel(path))
+        if _source_stale(meta, path):
+            stale.append(f"{_rel(path)} -> {(meta.get('source') or '').strip()}")
         notes[path.stem] = (path, meta, body)
     targets: dict[str, str] = {}
     for stem, (path, meta, body) in notes.items():
@@ -1116,6 +1206,7 @@ def _lint_report() -> dict:
         "missing_frontmatter": missing,
         "duplicate_names": duplicates,
         "orphans": orphans,
+        "stale_sources": stale,
     }
 
 
@@ -1123,7 +1214,7 @@ def cmd_lint(args: argparse.Namespace) -> int:
     report = _lint_report()
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
-        return 1 if (report["broken_links"] or report["missing_frontmatter"] or report["duplicate_names"]) else 0
+        return 1 if (report["broken_links"] or report["missing_frontmatter"] or report["duplicate_names"] or report["stale_sources"]) else 0
     limit = max(1, int(args.limit))
     print(f"notes: {report['notes']}")
     print(f"broken links: {len(report['broken_links'])}")
@@ -1131,6 +1222,9 @@ def cmd_lint(args: argparse.Namespace) -> int:
         print(f"  {item}")
     print(f"missing name/title or description: {len(report['missing_frontmatter'])}")
     for item in report["missing_frontmatter"][:limit]:
+        print(f"  {item}")
+    print(f"stale sources: {len(report['stale_sources'])}")
+    for item in report["stale_sources"][:limit]:
         print(f"  {item}")
     print(f"duplicate names: {len(report['duplicate_names'])}")
     for item in report["duplicate_names"][:limit]:
@@ -1140,7 +1234,55 @@ def cmd_lint(args: argparse.Namespace) -> int:
         print(f"  {item}")
     if len(report["orphans"]) > limit:
         print(f"  ... and {len(report['orphans']) - limit} more")
-    return 1 if (report["broken_links"] or report["missing_frontmatter"] or report["duplicate_names"]) else 0
+    return 1 if (report["broken_links"] or report["missing_frontmatter"] or report["duplicate_names"] or report["stale_sources"]) else 0
+
+
+def cmd_link(args: argparse.Namespace) -> int:
+    """Record the file a note describes and its sha256 in the note's frontmatter,
+    so the note goes stale and stays out of search when the file changes."""
+    note = Path(args.note).expanduser()
+    if not note.is_file():
+        print(f"mee-know: note not found: {args.note}", file=sys.stderr)
+        return 2
+    text = _read(note)
+    if not text.startswith("---"):
+        print("mee-know: the note has no frontmatter", file=sys.stderr)
+        return 2
+    end = text.find("\n---", 3)
+    if end == -1:
+        print("mee-know: the note has no frontmatter", file=sys.stderr)
+        return 2
+    raw = args.source.strip()
+    src = Path(raw).expanduser()
+    if not src.is_absolute():
+        root = _env("MEE_KNOW_SOURCE_ROOT")
+        if root and (Path(root).expanduser() / raw).exists():
+            src = Path(root).expanduser() / raw
+        elif (note.parent / raw).exists():
+            src = note.parent / raw
+    digest = _source_digest(src)
+    if not digest:
+        print(f"mee-know: source file not found: {raw}", file=sys.stderr)
+        return 2
+    lines = text[3:end].splitlines()
+    keep: list[str] = []
+    for line in lines:
+        key = line.split(":", 1)[0].strip().lower() if ":" in line else ""
+        if key in ("source", "source_hash"):
+            continue
+        keep.append(line)
+    while keep and not keep[0].strip():
+        keep.pop(0)
+    keep.append(f"source: {raw}")
+    keep.append(f"source_hash: {digest}")
+    updated = "---\n" + "\n".join(keep) + text[end:]
+    try:
+        note.write_text(updated, encoding="utf-8")
+    except OSError as exc:
+        print(f"mee-know: cannot write the note ({exc})", file=sys.stderr)
+        return 2
+    print(f"mee-know: {note.name} follows {raw} (sha256 {digest[:12]})")
+    return 0
 
 
 def _log_file() -> Path:
@@ -1464,6 +1606,14 @@ def build_parser() -> argparse.ArgumentParser:
     conflicts.add_argument("--limit", type=int, default=5, help="max similar notes shown for each note")
     conflicts.add_argument("--json", action="store_true", help="print one JSON object")
     conflicts.set_defaults(func=cmd_conflicts)
+
+    link = sub.add_parser(
+        "link",
+        help="record the file a note describes and its sha256, so the note is skipped when the file changes",
+    )
+    link.add_argument("note", help="note markdown file")
+    link.add_argument("source", help="file the note describes (absolute, or relative to MEE_KNOW_SOURCE_ROOT)")
+    link.set_defaults(func=cmd_link)
 
     ingest = sub.add_parser("ingest", help="optional: turn one source file into notes with a local chat model")
     ingest.add_argument("file")

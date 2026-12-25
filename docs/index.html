@@ -108,6 +108,13 @@ a{color:var(--acc)}
 </ul>
 <p class="note">A discussion that stays only in the chat is lost: the notes folder is all the search can see. This closes that gap.</p>
 
+<h2>Change log: 25 December</h2>
+<ul>
+<li>A note can follow the file it describes: <code>mee-know link NOTE SOURCE</code> writes <code>source</code> and <code>source_hash</code> (sha256) in the frontmatter. When that file changes or disappears the note is stale, stays out of the block, and <code>lint</code> lists it.</li>
+<li>The injected block has a byte cap, <code>MEE_KNOW_MAX_BYTES</code> (12000 by default): over the cap the block is cut at a line boundary and its last line says so.</li>
+</ul>
+<p class="note">Both ideas come from <a href="https://github.com/JustVugg/flint">Flint</a> (Apache-2.0): it skips a memory when its source file changed and requires a byte budget for context. We wrote our own code for both.</p>
+
 <h2>Where this started: Agent Memory and Dileep's kit</h2>
 <p>The first version of mee-know searched with plain grep and an HTTP embedding service called <a href="https://github.com/rohitg00/agentmemory">Agent Memory</a>. On 14 December we compared it with the <a href="https://github.com/kvsdileep/company-brain-starter-kit">Company Brain Starter Kit shared by Dileep</a>: the same 8 questions, the same 183 notes, the same model answering (DeepSeek chat, temperature 0). This is history: today the search is BM25 with a saved word index, fused with local Qwen3-Embedding 0.6B vectors, and grep is only a fallback.</p>
 <table>
