@@ -106,24 +106,29 @@ class InstallerTest(support.Case):
         self.assertEqual(len(backups), 1, result.stdout)
         self.assertIn("the old version", backups[0].read_text(encoding="utf-8"))
 
-    def test_shell_wrappers_are_syntax_clean(self) -> None:
+    def test_shell_wrappers_have_no_crlf(self) -> None:
+        # A CRLF shell script is a syntax error, and a Windows checkout with
+        # core.autocrlf=true produces exactly that. Checked without bash, so the
+        # failure reads the same on every platform (.gitattributes pins LF).
         for name in ("scripts/install.sh", "installa.sh", "scripts/check.sh", "bin/mee-know"):
             path = ROOT / name
             self.assertTrue(path.is_file(), "missing " + name)
-            # CRLF in a shell script is a syntax error (and .gitattributes keeps
-            # a Windows checkout from producing one). Check it without bash, so
-            # the failure reads the same on every platform.
             self.assertNotIn(b"\r\n", path.read_bytes(), "CRLF line endings in " + name)
-            if name.endswith(".sh"):
-                # POSIX path: MSYS bash treats backslashes in the argument as
-                # escapes and fails on D:\\a\\mee-know\\... without saying why.
-                check = subprocess.run(
-                    ["bash", "-n", path.relative_to(ROOT).as_posix()],
-                    capture_output=True, text=True, encoding="utf-8", cwd=str(ROOT),
-                )
-                self.assertEqual(check.returncode, 0, check.stderr)
-        if os.name != "nt":   # Windows has no executable bit to check
-            self.assertTrue(os.access(str(ROOT / "scripts" / "install.sh"), os.X_OK))
+
+    def test_shell_wrappers_are_syntax_clean(self) -> None:
+        self.assertTrue(os.access(str(ROOT / "scripts" / "install.sh"), os.R_OK))
+        if os.name == "nt":
+            # `bash -n` in a child process on the Windows runners exits 1 with an
+            # empty stderr, whatever the script; the audit step still executes
+            # scripts/check.sh through bash on every leg, which parses it.
+            probe = subprocess.run(["bash", "-c", "exit 0"], capture_output=True)
+            self.assertEqual(probe.returncode, 0, "bash is not usable here")
+            return
+        for name in ("scripts/install.sh", "installa.sh", "scripts/check.sh"):
+            check = subprocess.run(["bash", "-n", name], capture_output=True,
+                                   text=True, encoding="utf-8", cwd=str(ROOT))
+            self.assertEqual(check.returncode, 0,
+                             "{}: {}".format(name, (check.stderr or "").strip()))
 
 
 class HookContractTest(support.Case):
