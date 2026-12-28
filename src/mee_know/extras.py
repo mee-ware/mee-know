@@ -171,7 +171,7 @@ def build_page(index: Index, area: str, limit: int = 60) -> str:
     lines = ["# Pagina {}".format(area), "Generated: {}".format(time.strftime("%d/%m %H:%M")), ""]
     shown = 0
     for row in index.live_rows():
-        if area != "." and not row["path"].startswith(area + os.sep):
+        if area != "." and not row["path"].startswith(area + "/"):
             continue
         description = row["description"] or ""
         line = "- {} \u00b7 {}".format(row["path"], row["title"] or Path(row["path"]).stem)

@@ -66,8 +66,10 @@ jobs:
               status=1
               echo "::error::$module failed"
               grep -E "^(FAIL|ERROR): " "$log" | sed 's/^/::error::/' || true
-              grep -E "AssertionError|^[A-Za-z_.]*Error:|FileNotFoundError|UnicodeDecodeError" "$log" \
-                | head -5 | sed 's/\(.*\)/::error::\1/' || true
+              # One annotation carrying the tail of the traceback: the message
+              # stays readable without opening the job log.
+              chunk=$(tail -c 1500 "$log" | sed ':a;N;$!ba;s/\n/%0A/g; s/\r//g')
+              echo "::error title=$module::$chunk"
             fi
             tail -n 15 "$log"
             echo "::endgroup::"

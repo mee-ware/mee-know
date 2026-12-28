@@ -57,6 +57,15 @@ def bin_path() -> str:
     return str(local) if local.is_file() else "mee-know"
 
 
+def command(*args: str) -> list:
+    """How to run the CLI: directly where the launcher is executable, through the
+    current interpreter on Windows, where an extensionless script is not."""
+    exe = bin_path()
+    if os.name == "nt" and not exe.lower().endswith(".exe"):
+        return [sys.executable, exe, *args]
+    return [exe, *args]
+
+
 def block(prompt: str) -> str:
     """Run ``mee-know context``; an empty string means "no block, carry on".
 
@@ -64,7 +73,7 @@ def block(prompt: str) -> str:
     is a question, not a flag, and can never turn into argparse help text.
     """
     result = subprocess.run(
-        [bin_path(), "context", "--", prompt],
+        command("context", "--", prompt),
         capture_output=True,
         text=True,
         encoding="utf-8",

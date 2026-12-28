@@ -40,7 +40,9 @@ def _rel(path: Path) -> str:
 
 
 def _first_segment(rel: str) -> str:
-    return rel.split(os.sep, 1)[0]
+    """The first folder of a note path. Paths are POSIX everywhere, so this
+    splits on "/" and not on os.sep (which is a backslash on Windows)."""
+    return rel.split("/", 1)[0]
 
 
 class Stats:
@@ -238,7 +240,7 @@ class Index:
         names = []
         for row in self.db.execute("SELECT path FROM notes"):
             rel = row["path"]
-            if os.sep in rel:
+            if "/" in rel:
                 top = _first_segment(rel)
                 if top not in names:
                     names.append(top)

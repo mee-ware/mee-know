@@ -38,6 +38,15 @@ def utf8_stdout() -> None:
         pass
 
 
+def command(*args: str) -> list:
+    """How to run the CLI: directly where the launcher is executable, through the
+    current interpreter on Windows, where an extensionless script is not."""
+    exe = bin_path()
+    if os.name == "nt" and not exe.lower().endswith(".exe"):
+        return [sys.executable, exe, *args]
+    return [exe, *args]
+
+
 def main() -> int:
     utf8_stdout()
     try:
@@ -51,7 +60,7 @@ def main() -> int:
         if not os.path.isfile(path):
             return 0
         result = subprocess.run(
-            [bin_path(), "conflicts", "--", path],
+            command("conflicts", "--", path),
             capture_output=True, text=True, encoding="utf-8", errors="replace",
             timeout=TIMEOUT_SECONDS,
         )

@@ -47,8 +47,21 @@ function bin() {
   return existsSync(local) ? local : "mee-know";
 }
 
+function command(prompt) {
+  const cli = bin();
+  // Windows cannot exec an extensionless script: go through the interpreter.
+  if (process.platform === "win32" && !cli.toLowerCase().endsWith(".exe")) {
+    return {
+      file: process.env.MEE_KNOW_PYTHON || "python",
+      args: [cli, "context", "--", prompt],
+    };
+  }
+  return { file: cli, args: ["context", "--", prompt] };
+}
+
 function block(prompt) {
-  const result = spawnSync(bin(), ["context", "--", prompt], {
+  const { file, args } = command(prompt);
+  const result = spawnSync(file, args, {
     encoding: "utf8",
     timeout: TIMEOUT_MS,
     maxBuffer: MAX_BUFFER,

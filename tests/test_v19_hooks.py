@@ -113,7 +113,8 @@ class InstallerTest(support.Case):
             if name.endswith(".sh"):
                 check = subprocess.run(["bash", "-n", str(path)], capture_output=True, text=True, encoding="utf-8")
                 self.assertEqual(check.returncode, 0, check.stderr)
-        self.assertTrue(os.access(str(ROOT / "scripts" / "install.sh"), os.X_OK))
+        if os.name != "nt":   # Windows has no executable bit to check
+            self.assertTrue(os.access(str(ROOT / "scripts" / "install.sh"), os.X_OK))
 
 
 class HookContractTest(support.Case):
