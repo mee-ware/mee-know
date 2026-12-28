@@ -98,6 +98,17 @@ see `tests/test_v19_engine.py`, `tests/test_v19_sources.py`,
   Python 3.10 floor.
 - WAL + `busy_timeout` on the index, so several agents' hooks can work at once.
 
+### Windows and macOS
+
+The CI matrix (3.9, 3.11, 3.13 on Linux, macOS and Windows) found four
+cross-platform defects, all fixed here: note paths are POSIX everywhere
+(`as_posix()`), so `[[booking/x]]` resolves and the state means the same thing
+on two systems; areas are split on `/` and no longer vanish on Windows
+(`Areas: -`); the Python hooks run the launcher through the interpreter on
+Windows, where an extensionless script cannot be exec'd (the JS hooks do the
+same through `python`, overridable with `MEE_KNOW_PYTHON`); and `.gitattributes`
+keeps the shell scripts at LF, because a CRLF checkout makes them invalid.
+
 ## 1.8 — 2026-12-21
 
 - Notes can follow their source (`mee-know link`, `source_hash`), from Flint's

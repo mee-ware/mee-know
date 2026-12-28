@@ -46,6 +46,11 @@ The hooks do not hard-code paths. In order:
 2. `bin/mee-know` inside this checkout, found relative to the hook file.
 3. `mee-know` on `PATH`.
 
+On Windows the Python hooks run that launcher through the current interpreter
+(an extensionless script cannot be exec'd there), and the JavaScript hooks go
+through `python` — override it with `MEE_KNOW_PYTHON` if your interpreter has
+another name.
+
 The knowledge base itself is configured with the environment variables from
 `README.md` (`MEE_KNOW_DIR`, `MEE_KNOW_STATUS`, `MEE_KNOW_STATE`, …). The hooks
 inherit them from the agent that runs them, so set them where the agent starts,
