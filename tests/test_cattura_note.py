@@ -1,12 +1,14 @@
-"""Prove del gancio cattura-note: nota scritta da una coppia domanda/risposta,
-niente doppioni, niente scrittura se il modello non trova nulla."""
+"""Tests for the OPTIONAL Stop hook (hooks/optional/cattura-note.py).
+
+That hook is the only part of mee-know that sends anything off the machine, so
+it lives outside the installed set; these tests still cover its note writing."""
 import importlib.util
 import json
 import pathlib
 import tempfile
 import unittest
 
-PERCORSO = pathlib.Path(__file__).resolve().parents[1] / "hooks" / "claude-code" / "cattura-note.py"
+PERCORSO = pathlib.Path(__file__).resolve().parents[1] / "hooks" / "optional" / "cattura-note.py"
 spec = importlib.util.spec_from_file_location("cattura_note", PERCORSO)
 cn = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cn)

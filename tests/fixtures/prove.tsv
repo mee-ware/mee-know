@@ -1,0 +1,11 @@
+# question	expected-note	(optional notes column)
+# Shipped so the numbers in README.md can be reproduced: one line per case,
+# question<TAB>note. Keep it small and deterministic: these notes live in
+# examples/memory.
+when there is no space on that date, what does the widget show?	no-availability
+how is a date closed by hand treated?	closed-dates-by-hand
+what spacing and colours does the panel use?	spacing-and-colors
+which words should be used in errors?	short-error-messages
+what must be read before calling a model API?	token-limit-before-api
+may the examples contain real customer data?	no-real-data
+booking with no availability: what does the widget do?	no-availability
