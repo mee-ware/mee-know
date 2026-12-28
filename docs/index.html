@@ -115,6 +115,12 @@ a{color:var(--acc)}
 </ul>
 <p class="note">Both ideas come from <a href="https://github.com/JustVugg/flint">Flint</a> (Apache-2.0): it skips a memory when its source file changed and requires a byte budget for context. We wrote our own code for both.</p>
 
+<h2>Change log: 28 December</h2>
+<ul>
+<li>Independent review of the code by Arena.ai: security, search engine, hooks, installer and docs. The fixes are in one pull request (v1.9), each with its own test: state in SQLite and JSON instead of pickle; literal triggers with caps; one pass over the notes per question; the byte cap trims the right end; BOM and CRLF notes keep their frontmatter; one block per session; <code>--</code> before a question that starts with a dash; <code>--explain</code>.</li>
+</ul>
+<p class="note">Review and fixes: Arena.ai, December 2026. The pull request is on GitHub; this entry describes it before it is merged.</p>
+
 <h2>Where this started: Agent Memory and Dileep's kit</h2>
 <p>The first version of mee-know searched with plain grep and an HTTP embedding service called <a href="https://github.com/rohitg00/agentmemory">Agent Memory</a>. On 14 December we compared it with the <a href="https://github.com/kvsdileep/company-brain-starter-kit">Company Brain Starter Kit shared by Dileep</a>: the same 8 questions, the same 183 notes, the same model answering (DeepSeek chat, temperature 0). This is history: today the search is BM25 with a saved word index, fused with local Qwen3-Embedding 0.6B vectors, and grep is only a fallback.</p>
 <table>
