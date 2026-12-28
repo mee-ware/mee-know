@@ -110,6 +110,10 @@ class InstallerTest(support.Case):
         for name in ("scripts/install.sh", "installa.sh", "scripts/check.sh", "bin/mee-know"):
             path = ROOT / name
             self.assertTrue(path.is_file(), "missing " + name)
+            # CRLF in a shell script is a syntax error (and .gitattributes keeps
+            # a Windows checkout from producing one). Check it without bash, so
+            # the failure reads the same on every platform.
+            self.assertNotIn(b"\r\n", path.read_bytes(), "CRLF line endings in " + name)
             if name.endswith(".sh"):
                 # POSIX path: MSYS bash treats backslashes in the argument as
                 # escapes and fails on D:\\a\\mee-know\\... without saying why.
