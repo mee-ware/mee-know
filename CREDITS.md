@@ -82,11 +82,14 @@ ranking; `grep` skips it.
   — authoritative knowledge as plain markdown in git, kept separate from RAG.
   The idea at the center of the architecture; nothing was copied from the spec.
 
-## Used by the code in this repository (v1.0)
+## Used by the code in this repository (v1.9)
 
-- **Python 3.10+ standard library only** (PSF License): the `bin/mee-know`
-  CLI and the Python hooks. Checked: every import under `bin/`, `hooks/`,
-  `scripts/` and `tests/` is standard library.
+- **Python 3.9+ standard library only** (PSF License): the `src/mee_know/`
+  package (SQLite through `sqlite3`, JSON, `urllib`, `hashlib`), the launcher and
+  the Python hooks. Checked: every import under `src/`, `bin/`, `hooks/`,
+  `scripts/` and `tests/` is standard library. The development tools (ruff,
+  pre-commit, gitleaks) are not imported by the code and are not installed by
+  it.
 - **Node.js standard library only**: the JavaScript hooks import only
   `node:path`, `node:child_process`, `node:fs`, `node:url`.
 - No third-party package and no network call: v1.0 opens no socket and no
@@ -103,6 +106,50 @@ ranking; `grep` skips it.
 - **DeepSeek Harness (DSH)** — plugin on the `llm/stream` event, in `hooks/dsh/`.
 - These same hooks are what **OpenMausBot**'s bots run with — see the section
   above.
+
+## The v1.9 audit: defects fixed from other projects' patterns
+
+The 1.9 rewrite came out of two audits run with **Arena.ai**, which read these
+projects' code and reported the patterns that mee-know then adopted. No code was
+copied; every item below is a pattern, reimplemented with the standard library.
+
+- **gptme** (https://github.com/gptme/gptme, MIT) — `gptme/util/context.py`:
+  `stat()` before reading and refusing non-regular files; a budget enforced
+  *before* each item is added; an in-band "these were left out" message. Source
+  of the FIFO fix and of the "say what you dropped" line.
+- **ripgrep** (https://github.com/BurntSushi/ripgrep, MIT/Unlicense) —
+  `crates/ignore/src/walk.rs`: skip non-regular files at the walk, not when
+  reading.
+- **llm** (https://github.com/simonw/llm, Apache-2.0) —
+  `llm/embeddings.py`: select the rows whose content hash is already stored and
+  embed only the missing ones. Source of the `(mtime_ns, size, digest)` cache.
+- **dataview** (https://github.com/blacksmithgu/obsidian-dataview, MIT) —
+  `src/data-index/resolver.ts` and `src/data-import/persister.ts`: one
+  `resolveRelative(source.path, originFile)` resolution point and an explicit
+  `Result.failure` for unresolved links. Source of the single `resolve_source()`
+  and of the ambiguous-link error.
+- **python-frontmatter** (https://github.com/eyeseast/python-frontmatter, MIT) —
+  strip and normalise before parsing: the BOM/CRLF tolerance.
+- **platformdirs** (https://github.com/platformdirs/platformdirs, MIT) — the per
+  platform state directory, reimplemented in `config.default_state_dir()` to stay
+  standard-library only.
+- **claude-code-hooks-mastery** (https://github.com/disler/claude-code-hooks-mastery,
+  MIT) — validate the prompt, keep the state per session, bound the subprocess
+  with a timeout, fail silent.
+- **sqlite-utils** (https://github.com/simonw/sqlite-utils, Apache-2.0) and
+  **sqlite-vec** (https://github.com/asg017/sqlite-vec, Apache-2.0/MIT) — the
+  argument that the index belongs in SQLite (and later in a vector extension),
+  not in a pickle. mee-know uses plain SQLite with blobs.
+- **ruff** (https://github.com/astral-sh/ruff, MIT), **gitleaks**
+  (https://github.com/gitleaks/gitleaks, MIT) and **pre-commit**
+  (https://github.com/pre-commit/pre-commit, MIT) — the lint and secret-scan
+  gates in `.pre-commit-config.yaml` and CI. Development tools only.
+
+**Flint** by JustVugg (https://github.com/JustVugg/flint, Apache-2.0) gave the
+v1.8 ideas that 1.9 keeps and hardens: notes that follow their source, and a byte
+cap on the injected block. The 1.9 work made the source check `stat`-first,
+recorded the root used, cached the digest on mtime + size, and turned the cap
+into a priority trim that says what it dropped.
 
 ## Inspiration
 

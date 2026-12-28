@@ -1,0 +1,15 @@
+# Keep the scripts LF even on a Windows checkout with core.autocrlf=true:
+# a CRLF shell script is a syntax error, which is exactly what CI hit.
+* text=auto
+
+*.sh          text eol=lf
+*.py          text eol=lf
+*.js          text eol=lf
+bin/mee-know  text eol=lf
+*.yml         text eol=lf
+*.yaml        text eol=lf
+*.md          text eol=lf
+*.tsv         text eol=lf
+
+*.png         binary
+*.jpg         binary

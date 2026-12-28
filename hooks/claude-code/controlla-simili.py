@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Claude Code PostToolUse hook: after a note is written or edited, look for
-similar notes that may contradict it (`mee-know conflicts <file>`).
+similar notes that may contradict it (``mee-know conflicts <file>``).
 
 It never blocks and never raises: if anything goes wrong, the tool result is
 left as it was. It only adds the warning as additionalContext so the model can
@@ -30,7 +30,25 @@ def bin_path() -> str:
     return str(local) if local.is_file() else "mee-know"
 
 
+def utf8_stdout() -> None:
+    """A Windows console defaults to cp1252: the block would fail to encode."""
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError, OSError):
+        pass
+
+
+def command(*args: str) -> list:
+    """How to run the CLI: directly where the launcher is executable, through the
+    current interpreter on Windows, where an extensionless script is not."""
+    exe = bin_path()
+    if os.name == "nt" and not exe.lower().endswith(".exe"):
+        return [sys.executable, exe, *args]
+    return [exe, *args]
+
+
 def main() -> int:
+    utf8_stdout()
     try:
         event = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
         if str(event.get("tool_name") or "") not in ("Write", "Edit", "MultiEdit", "write", "edit"):
@@ -42,7 +60,7 @@ def main() -> int:
         if not os.path.isfile(path):
             return 0
         result = subprocess.run(
-            [bin_path(), "conflicts", path],
+            command("conflicts", "--", path),
             capture_output=True, text=True, encoding="utf-8", errors="replace",
             timeout=TIMEOUT_SECONDS,
         )

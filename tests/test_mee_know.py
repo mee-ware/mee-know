@@ -111,7 +111,7 @@ class MeeKnowTest(unittest.TestCase):
         return subprocess.run(
             [PY, str(BIN), *args],
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8",
             env=self.env,
             timeout=60,
             cwd=str(ROOT),

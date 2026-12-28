@@ -48,7 +48,7 @@ No hosted database, no account, no SaaS.
 
 ## 3. v1.0: BM25 words + local embeddings, zero dependencies
 
-The CLI is Python 3.10+, standard library only. It needs no hosted service and
+The CLI is Python 3.9+, standard library only. It needs no hosted service and
 sends nothing off the machine. Search is BM25 over a saved word index, fused
 with a local Qwen3-Embedding 0.6B ranking when the local OpenAI-compatible
 endpoint answers; when the endpoint is off, it uses words only. There is no
@@ -80,7 +80,8 @@ mee-know context "how do we publish to Cloudflare?"
 The hooks for the agents (Claude Code, Codex, OpenCode, DSH and Freehand):
 
 ```bash
-./installa.sh --prova        # or: bash scripts/install.sh, then see hooks/README.md
+python3 scripts/install.py --dry-run    # what it would write
+python3 scripts/install.py --selftest   # install + self-test, then see hooks/README.md
 ```
 
 The installer copies the hooks to `~/.claude/hooks/`, `~/.codex/hooks/`,
@@ -243,10 +244,64 @@ and they never hallucinate.
 **Does it work with the tool I already use?** Claude Code, Codex, OpenCode,
 DeepSeek Harness and Freehand have a hook here. Nothing else is required.
 
-**Can I use it at work?** MIT licence, no network calls, no account, no key.
-Read `SECURITY.md` for what the hooks do and do not do.
+**Can I use it at work?** MIT licence, no account, no key. No network calls
+either, unless you install the optional Stop hook that sends an exchange to
+Groq — it is not installed by default. Read `SECURITY.md` for what the hooks do
+and do not do.
 
 **Where do the ideas come from?** The notes, the entry door and the hooks
 existed before Dileep's Company Brain Starter Kit. From that kit came four
 ideas and no code: the entry door, the status log, the rule "source and date",
 and "rewrite, do not append".
+
+## 11. What changed in v1.9
+
+The notes, the commands and the block look the same; the inside changed. The
+short version, in the order the audit that produced it ranked the problems:
+
+- **No `pickle`.** The word index lived in a pickled file in the state folder:
+  anything that could write there could run code. It is now SQLite
+  (`index.db`), and the saved block and gate are JSON written with
+  `os.replace`. A planted `word-index.pkl` is inert (there is a test for it).
+- **Triggers are literals.** `trigger:` used to be compiled as a regex, so one
+  unlucky note (`(a+)+$`) made `context` spin for 21 seconds on a question full
+  of a's. Phrases are now split on `|` and matched literally, capped at 3 notes,
+  4,000 characters each and 6,000 in total. `lint` warns about regex-shaped
+  triggers so you can clean them up.
+- **A BOM or CRLF no longer costs a note its frontmatter.** Notes are read as
+  `utf-8-sig` and normalised, so `status: superseded` and `source_hash` survive a
+  Windows round-trip, and the source check is not silently disabled.
+- **One pass over the notes.** The old index read each note many times per
+  message; the new one reads it once (guarded by mtime + size), and not at all
+  while nothing changed.
+- **`source:` is `stat`ed first.** A FIFO in a note's `source:` used to hang
+  `context` and `lint`; now only regular files are read, a file over 32 MB is
+  unverifiable, the digest is cached on `(mtime_ns, size)`, and `link` records
+  `source_root`, so bind and check resolve the same file.
+- **The cap trims the right end.** Sections are trimmed by priority — trigger
+  text, then trigger notes, then map lines, then status — and the results are
+  trimmed last; whatever is left out is said in-band, so the model knows it did
+  not see it. The hooks cap at the same byte count (7500 by default).
+- **One block per session.** `MEE_KNOW_SESSION` gives each agent its own saved
+  block, so two agents on one machine stop evicting each other's.
+- **Links are unambiguous.** A bare `[[Title]]` that matches two notes is an
+  error (`lint` exits 1), not a coin toss.
+- **`--` and stdin.** A prompt starting with a dash is a question, not a flag:
+  every hook calls `context -- "<prompt>"`, and `context` with no argument reads
+  stdin.
+- **`--explain`.** One JSON line on stderr says why the block is what it is: the
+  decision, the terms, the counters, the notes left out, the sources hashed.
+- **Packaging and CI.** `pyproject.toml` (standard library only, `mee-know`
+  entry point), `ruff`, `pre-commit` with `gitleaks`, and CI on Python 3.9, 3.11
+  and 3.13 for Linux, macOS and Windows.
+- **One installer.** `scripts/install.py` holds the manifest; `install.sh` and
+  `installa.sh` are wrappers. The old bash script could not find the OpenCode
+  hooks after they moved into `v1/` and `v2/`.
+- **The Stop hook is out of the default install.** It is the only component that
+  sends conversation text off the machine (to Groq), so it lives in
+  `hooks/optional/` and no manifest copies it.
+
+Measured after the rewrite on 1,000 notes: the first index build takes about
+1.25 s, a warm `context` with a new question about 0.17 s, a reused block about
+0.09 s, and the index reads no note whose mtime and size have not changed. The test suite that proves the
+paragraphs above is in `tests/test_v19_*.py`, one test per defect.
