@@ -5,6 +5,7 @@
 - OpenMausBot
 - Codex (OpenAI)
 - Freehand
+- LM Arena (independent review and fixes, December 2026)
 
 # Credits
 

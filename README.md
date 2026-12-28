@@ -429,3 +429,4 @@ MIT for the mee-know code. Third-party parts keep their own license.
 - OpenMausBot
 - Codex (OpenAI)
 - Freehand
+- LM Arena (independent review and fixes, December 2026)
