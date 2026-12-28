@@ -76,7 +76,16 @@ def block(prompt: str) -> str:
     return (result.stdout or "").strip()
 
 
+def utf8_stdout() -> None:
+    """A Windows console defaults to cp1252: the block would fail to encode."""
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError, OSError):
+        pass
+
+
 def main() -> int:
+    utf8_stdout()
     try:
         event = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
         prompt = str(event.get("prompt") or "").strip()

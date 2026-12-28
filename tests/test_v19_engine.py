@@ -62,7 +62,7 @@ class StateTest(support.Case):
         self.assertIn("entry door", result.stdout.lower())
         self.assertFalse(sentinel.exists(), "a state file was unpickled and run")
         # And the JSON layer is untouched by the junk files.
-        self.assertIn("block", json.loads((self.state / "last-block.json").read_text()))
+        self.assertIn("block", json.loads((self.state / "last-block.json").read_text(encoding="utf-8")))
 
     def test_state_writes_leave_no_temp_files(self) -> None:
         self.context("booking deposit")
@@ -103,7 +103,7 @@ class IndexTest(support.Case):
 
     def test_a_note_is_read_once_then_never_again(self) -> None:
         script = READ_COUNTER.format(src=str(ROOT / "src"))
-        result = subprocess.run([PY, "-c", script], capture_output=True, text=True,
+        result = subprocess.run([PY, "-c", script], capture_output=True, text=True, encoding="utf-8",
                                 env=self.env, timeout=60)
         self.assertEqual(result.returncode, 0, result.stderr)
         data = json.loads(result.stdout.strip().splitlines()[-1])
@@ -348,7 +348,7 @@ class DashAndStdinTest(support.Case):
     def test_question_on_stdin(self) -> None:
         result = subprocess.run(
             [PY, str(support.BIN), "context"], input="booking deposit\n",
-            capture_output=True, text=True, env=self.env, timeout=60, cwd=str(ROOT),
+            capture_output=True, text=True, encoding="utf-8", env=self.env, timeout=60, cwd=str(ROOT),
         )
         self.assertEqual(result.returncode, 0, self.both(result))
         self.assertIn("RESULTS", result.stdout)

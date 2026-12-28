@@ -204,7 +204,7 @@ class DigestCacheTest(support.Case):
     def count(self, touch: bool) -> dict:
         script = COUNT_HASHES.format(
             src=str(ROOT / "src"), spec=str(self.spec_file), touch="True" if touch else "False")
-        result = subprocess.run([PY, "-c", script], capture_output=True, text=True,
+        result = subprocess.run([PY, "-c", script], capture_output=True, text=True, encoding="utf-8",
                                 env=self.env, timeout=120)
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout.strip().splitlines()[-1])

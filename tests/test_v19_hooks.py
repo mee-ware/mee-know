@@ -48,7 +48,7 @@ class InstallerTest(support.Case):
 
     def install(self, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run([PY, str(INSTALLER), "--root", str(self.home), *args],
-                              capture_output=True, text=True, timeout=120, cwd=str(ROOT))
+                              capture_output=True, text=True, encoding="utf-8", timeout=120, cwd=str(ROOT))
 
     def test_install_copies_the_manifest(self) -> None:
         result = self.install()
@@ -90,7 +90,7 @@ class InstallerTest(support.Case):
         home = self.base / "home2"
         (home / ".claude").mkdir(parents=True)
         result = subprocess.run([PY, str(INSTALLER), "--root", str(home), "--no-cli"],
-                                capture_output=True, text=True, timeout=120, cwd=str(ROOT))
+                                capture_output=True, text=True, encoding="utf-8", timeout=120, cwd=str(ROOT))
         self.assertEqual(result.returncode, 0, self.both(result))
         self.assertTrue((home / ".claude/hooks/kb-context.py").is_file())
         self.assertFalse((home / ".codex").exists())
@@ -111,7 +111,7 @@ class InstallerTest(support.Case):
             path = ROOT / name
             self.assertTrue(path.is_file(), "missing " + name)
             if name.endswith(".sh"):
-                check = subprocess.run(["bash", "-n", str(path)], capture_output=True, text=True)
+                check = subprocess.run(["bash", "-n", str(path)], capture_output=True, text=True, encoding="utf-8")
                 self.assertEqual(check.returncode, 0, check.stderr)
         self.assertTrue(os.access(str(ROOT / "scripts" / "install.sh"), os.X_OK))
 
@@ -129,7 +129,7 @@ class HookContractTest(support.Case):
             env.update(env_extra)
         payload = event if isinstance(event, str) else json.dumps(event)
         return subprocess.run([PY, str(HOOKS / "claude-code" / "kb-context.py")],
-                              input=payload, capture_output=True, text=True,
+                              input=payload, capture_output=True, text=True, encoding="utf-8",
                               env=env, timeout=120, cwd=str(ROOT))
 
     def test_hook_returns_the_block(self) -> None:

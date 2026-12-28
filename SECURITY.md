@@ -72,9 +72,10 @@ A clean working tree is not enough: if an old commit contains a secret, the
 secret is still in the history. In that case start from a new repository or
 rewrite the history before publishing.
 
-`.pre-commit-config.yaml` runs `gitleaks` and `ruff` on every commit if you run
-`pre-commit install`; CI runs both plus the test suite on three operating
-systems.
+`.pre-commit-config.yaml` runs `gitleaks` (needs the binary on `PATH`) and
+`ruff` on every commit if you run `pre-commit install`. CI runs `scripts/check.sh`
+- the repository's own key and path scan plus the test suite - on Python 3.9,
+3.11 and 3.13 for Linux, macOS and Windows.
 
 ## Reporting a problem
 

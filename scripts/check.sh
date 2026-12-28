@@ -5,9 +5,14 @@
 # 2. if anything is found, print the offending lines and exit 1;
 # 3. run ruff when it is installed (CI installs it; nothing is required locally);
 # 4. run the unit tests and exit with their result.
+#
+# Works from any directory, and on Windows through Git Bash: the interpreter is
+# `python3` when it exists and `python` when it does not (Windows runners).
 set -u
 
 cd "$(dirname "$0")/.." || exit 1
+
+PY="$(command -v python3 || command -v python || echo python)"
 
 # What we must never commit:
 #   /Users/<name>, /home/<name>       a private absolute path
@@ -15,12 +20,11 @@ cd "$(dirname "$0")/.." || exit 1
 #   ghp_..., github_pat_...           GitHub tokens
 #   password=..., api_key=...         plain assignments
 #   GROQ_API_KEY=<value>              the optional Stop hook's key
-#   api.groq.com                      the only egress this repository documents
 PATTERN='(/Users/[A-Za-z0-9]|/home/[A-Za-z0-9]|(^|[^A-Za-z0-9])(sk-|gsk_|nvapi-|ghp_|github_pat_)[A-Za-z0-9]|(password|api_key|GROQ_API_KEY)[[:space:]]*[:=][[:space:]]*[^[:space:]"]+)'
 
-# check.sh contains the patterns themselves: never report the scanner.
-# Local state lives outside the tree; the optional hook only *mentions* the host
-# name, which is documentation, not a credential.
+# check.sh contains the patterns themselves: never report the scanner. Local
+# state lives outside the tree; the optional hook only *mentions* the host name,
+# which is documentation, not a credential.
 hits=$(grep -rInE -i --binary-files=without-match \
   --exclude-dir=.git \
   --exclude-dir=__pycache__ \
@@ -38,9 +42,9 @@ if [ -n "$hits" ]; then
   exit 1
 fi
 
-if command -v python3 >/dev/null 2>&1 && python3 -c "import ruff" >/dev/null 2>&1; then
+if "$PY" -c "import ruff" >/dev/null 2>&1; then
   printf 'check.sh: ruff\n'
-  python3 -m ruff check . || exit 1
+  "$PY" -m ruff check . || exit 1
 elif command -v ruff >/dev/null 2>&1; then
   printf 'check.sh: ruff\n'
   ruff check . || exit 1
@@ -48,4 +52,4 @@ else
   printf 'check.sh: ruff not installed, skipping the lint step\n'
 fi
 
-python3 -m unittest discover -s tests -v
+"$PY" -m unittest discover -s tests -v

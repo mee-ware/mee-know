@@ -85,6 +85,8 @@ class DocsTest(unittest.TestCase):
         workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         for version in ("3.9", "3.11", "3.13"):
             self.assertIn('"{}"'.format(version), workflow)
+        self.assertIn("windows-latest", workflow)
+        self.assertIn("macos-latest", workflow)
 
 
 def _vector(text: str) -> list:
@@ -184,7 +186,7 @@ class BenchmarkTest(support.Case):
         })
         result = subprocess.run(
             [PY, str(ROOT / "scripts" / "misura-precisione.py"), "--backend", "grep"],
-            capture_output=True, text=True, env=env, timeout=300, cwd=str(ROOT),
+            capture_output=True, text=True, encoding="utf-8", env=env, timeout=300, cwd=str(ROOT),
         )
         self.assertEqual(result.returncode, 0, self.both(result))
         return result.stdout

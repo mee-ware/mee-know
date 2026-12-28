@@ -30,7 +30,16 @@ def bin_path() -> str:
     return str(local) if local.is_file() else "mee-know"
 
 
+def utf8_stdout() -> None:
+    """A Windows console defaults to cp1252: the block would fail to encode."""
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError, OSError):
+        pass
+
+
 def main() -> int:
+    utf8_stdout()
     try:
         event = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
         if str(event.get("tool_name") or "") not in ("Write", "Edit", "MultiEdit", "write", "edit"):

@@ -130,8 +130,8 @@ class Case(unittest.TestCase):
             env.update({key: str(value) for key, value in env_extra.items()})
         return subprocess.run(
             [PY, str(BIN), *args],
-            capture_output=True, text=True, env=env, timeout=timeout,
-            cwd=str(ROOT),
+            capture_output=True, text=True, encoding="utf-8", env=env,
+            timeout=timeout, cwd=str(ROOT),
         )
 
     def context(self, question: str = "booking deposit", *extra: str, **kwargs):
