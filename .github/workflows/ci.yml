@@ -52,19 +52,27 @@ jobs:
         shell: bash
         run: bash scripts/check.sh --audit-only
 
-      # One step per module: when something is red, the step name says where.
-      - name: Tests - core
-        run: python -m unittest -v tests.test_mee_know
-      - name: Tests - engine
-        run: python -m unittest -v tests.test_v19_engine
-      - name: Tests - sources
-        run: python -m unittest -v tests.test_v19_sources
-      - name: Tests - hooks
-        run: python -m unittest -v tests.test_v19_hooks
-      - name: Tests - docs and semantic
-        run: python -m unittest -v tests.test_v19_docs
-      - name: Tests - optional stop hook
-        run: python -m unittest -v tests.test_cattura_note
+      # One loop, one log per module: a red run annotates the failing tests by
+      # name (they show up on the pull request), so no log dig is needed.
+      - name: Tests
+        shell: bash
+        run: |
+          status=0
+          for module in tests.test_mee_know tests.test_v19_engine tests.test_v19_sources \
+                        tests.test_v19_hooks tests.test_v19_docs tests.test_cattura_note; do
+            echo "::group::$module"
+            log="$RUNNER_TEMP/$module.log"
+            if ! python -m unittest -v "$module" > "$log" 2>&1; then
+              status=1
+              echo "::error::$module failed"
+              grep -E "^(FAIL|ERROR): " "$log" | sed 's/^/::error::/' || true
+              grep -E "AssertionError|^[A-Za-z_.]*Error:|FileNotFoundError|UnicodeDecodeError" "$log" \
+                | head -5 | sed 's/\(.*\)/::error::\1/' || true
+            fi
+            tail -n 15 "$log"
+            echo "::endgroup::"
+          done
+          exit $status
 
       - name: Installer (dry run, install, check, self-test)
         shell: bash
