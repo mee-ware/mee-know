@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Claude Code PostToolUse hook: after a note is written or edited, look for
-similar notes that may contradict it (`mee-know conflicts <file>`).
+similar notes that may contradict it (``mee-know conflicts <file>``).
 
 It never blocks and never raises: if anything goes wrong, the tool result is
 left as it was. It only adds the warning as additionalContext so the model can
@@ -42,7 +42,7 @@ def main() -> int:
         if not os.path.isfile(path):
             return 0
         result = subprocess.run(
-            [bin_path(), "conflicts", path],
+            [bin_path(), "conflicts", "--", path],
             capture_output=True, text=True, encoding="utf-8", errors="replace",
             timeout=TIMEOUT_SECONDS,
         )

@@ -1,14 +1,24 @@
 #!/usr/bin/env python3
-"""Gancio Stop: a fine turno trasforma la conversazione in note della base.
-[22/12/2026] Ordine di Luca: non deve succedere mai piu' che una discussione
-fatta (ricerca, decisione, procedura) non diventi una nota di mee-know.
-Legge il transcript del turno (ultimo messaggio del titolare + ultima risposta),
-chiede a un modello gratuito (Groq gpt-oss-120b) se c'e' un fatto/regola/
-decisione/procedura NUOVA da salvare e la scrive come nota markdown nella
-cartella MEE_KNOW_DIR. Non blocca mai, non solleva mai errori: se qualcosa va
-storto il turno finisce come prima.
+"""Stop hook: turn a finished exchange into notes in the knowledge base.
 
-Standard library only. Install: ~/.claude/hooks/cattura-note.py (vedi hooks/README.md).
+OPTIONAL, AND IT IS THE ONLY PART OF MEE-KNOW THAT LEAVES YOUR MACHINE.
+
+This hook takes the last user message and the last assistant reply from the
+transcript and sends both to the Groq API (``api.groq.com``, model
+``openai/gpt-oss-120b``) to decide whether there is a durable fact, rule,
+decision or procedure worth keeping. It is not installed by the installers and
+it is not needed by the engine: run it only if you accept that egress.
+
+Configuration (no default paths, no hidden files):
+
+    GROQ_API_KEY   required, or
+    GROQ_KEY_FILE  a file holding the key (default: ~/.config/mee-know/groq.key)
+    MEE_KNOW_DIR   where the notes are written (required)
+
+It never blocks and never raises: if anything goes wrong the turn ends as it
+would have. Standard library only.
+
+Install: copy it to ~/.claude/hooks/cattura-note.py yourself (see hooks/README.md).
 """
 from __future__ import annotations
 
@@ -26,8 +36,7 @@ API = "https://api.groq.com/openai/v1/chat/completions"
 MAX_CHARS = 7000
 TIMEOUT = 25
 MAX_NOTE = 2
-MEMORIA_PRED = "~/Sviluppo_Locale/regole-claude/memoria"
-CREDENZIALE = "~/.groq" + "-key"
+KEY_FILE = "~/.config/mee-know/groq.key"
 
 PROMPT = """Sei il redattore delle note di mee-know. Ricevi l'ultima domanda del titolare e l'ultima risposta del bot da una chat di lavoro.
 Estrai SOLO cio' che vale per il futuro: una regola, una decisione, un fatto verificato, un indirizzo o comando provato, una procedura riusabile, un difetto trovato e come si corregge.
@@ -38,7 +47,10 @@ Massimo 2 note. Mai segreti nel testo: scrivi solo l'etichetta nel caveau. Non i
 
 
 def memoria_dir() -> pathlib.Path:
-    return pathlib.Path(os.environ.get("MEE_KNOW_DIR", "") or os.path.expanduser(MEMORIA_PRED))
+    raw = os.environ.get("MEE_KNOW_DIR", "").strip()
+    if not raw:
+        raise RuntimeError("MEE_KNOW_DIR is not set: refusing to guess where the notes live")
+    return pathlib.Path(os.path.expanduser(raw))
 
 
 def stato_dir() -> pathlib.Path:
@@ -88,8 +100,13 @@ def ultima_coppia(transcript_path: str) -> tuple[str, str]:
 
 
 def credenziale() -> str:
+    """The Groq key: GROQ_API_KEY first, then GROQ_KEY_FILE (never a guessed path)."""
+    direct = os.environ.get("GROQ_API_KEY", "").strip()
+    if direct:
+        return direct
+    path = os.environ.get("GROQ_KEY_FILE", KEY_FILE)
     try:
-        return open(os.path.expanduser(CREDENZIALE), encoding="utf-8").read().strip()
+        return pathlib.Path(os.path.expanduser(path)).read_text(encoding="utf-8").strip()
     except OSError:
         return ""
 
@@ -190,6 +207,7 @@ def main() -> int:
         file_stato.write_text(json.dumps({"firma": firma, "ts": time.time()}))
         oggi = time.strftime("%Y-%m-%d")
         cartella = memoria_dir()
+        cartella.mkdir(parents=True, exist_ok=True)
         nomi = []
         for n in chiama_modello(utente, assistente):
             nome = scrivi_nota(n, cartella, oggi)

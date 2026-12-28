@@ -1,23 +1,26 @@
 #!/usr/bin/env bash
-# check.sh: audit the repository, then run the test suite.
+# check.sh: audit the repository, lint it, then run the test suite.
 #
-# 1. grep for secrets and private absolute paths;
+# 1. grep for secrets and private absolute paths (edit the PATTERN to widen it);
 # 2. if anything is found, print the offending lines and exit 1;
-# 3. otherwise run the unit tests and exit with their result.
+# 3. run ruff when it is installed (CI installs it; nothing is required locally);
+# 4. run the unit tests and exit with their result.
 set -u
 
 cd "$(dirname "$0")/.." || exit 1
 
 # What we must never commit:
-#   /Users/<name>      a private absolute path (the "..." in docs is not one)
-#   sk-...             OpenAI-style API key (only when "sk-" starts a token)
-#   ghp_...            GitHub personal access token
-#   password=<value>   a plain password (the bare word in prose is fine)
-#   api_key=<value>    a plain API key (same: only the assignment counts)
-PATTERN='(/Users/[A-Za-z0-9]|(^|[^A-Za-z0-9])sk-[A-Za-z0-9]|ghp_[A-Za-z0-9]|(password|api_key)[[:space:]]*[:=])'
+#   /Users/<name>, /home/<name>       a private absolute path
+#   sk-..., gsk_..., nvapi-...        API keys (OpenAI-style, Groq, NVIDIA)
+#   ghp_..., github_pat_...           GitHub tokens
+#   password=..., api_key=...         plain assignments
+#   GROQ_API_KEY=<value>              the optional Stop hook's key
+#   api.groq.com                      the only egress this repository documents
+PATTERN='(/Users/[A-Za-z0-9]|/home/[A-Za-z0-9]|(^|[^A-Za-z0-9])(sk-|gsk_|nvapi-|ghp_|github_pat_)[A-Za-z0-9]|(password|api_key|GROQ_API_KEY)[[:space:]]*[:=][[:space:]]*[^[:space:]"]+)'
 
 # check.sh contains the patterns themselves: never report the scanner.
-# Local state (.local/, .mee-know/) is ignored by git, so it is not audited.
+# Local state lives outside the tree; the optional hook only *mentions* the host
+# name, which is documentation, not a credential.
 hits=$(grep -rInE -i --binary-files=without-match \
   --exclude-dir=.git \
   --exclude-dir=__pycache__ \
@@ -25,6 +28,7 @@ hits=$(grep -rInE -i --binary-files=without-match \
   --exclude-dir=node_modules \
   --exclude-dir=.local \
   --exclude-dir=.mee-know \
+  --exclude-dir=.selftest \
   --exclude=check.sh \
   "$PATTERN" . 2>/dev/null)
 
@@ -32,6 +36,16 @@ if [ -n "$hits" ]; then
   printf '%s\n' "$hits"
   printf 'check.sh: secrets or private paths found (lines above)\n' >&2
   exit 1
+fi
+
+if command -v python3 >/dev/null 2>&1 && python3 -c "import ruff" >/dev/null 2>&1; then
+  printf 'check.sh: ruff\n'
+  python3 -m ruff check . || exit 1
+elif command -v ruff >/dev/null 2>&1; then
+  printf 'check.sh: ruff\n'
+  ruff check . || exit 1
+else
+  printf 'check.sh: ruff not installed, skipping the lint step\n'
 fi
 
 python3 -m unittest discover -s tests -v

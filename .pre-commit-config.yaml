@@ -1,0 +1,35 @@
+# Pre-commit: formatting, lint, and a real secret scan before anything is staged.
+# `pre-commit install` once, then every commit runs these.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+      - id: check-added-large-files
+      - id: check-merge-conflict
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  # The repository's own scanner is a grep; this one looks for real credentials
+  # (including the Groq key the optional Stop hook reads).
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
+  - repo: local
+    hooks:
+      - id: mee-know-tests
+        name: mee-know unit tests
+        entry: python3 -m unittest discover -s tests
+        language: system
+        pass_filenames: false
+        stages: [pre-push]

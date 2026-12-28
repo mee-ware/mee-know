@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Gancio Stop per DSH: prende l'ultima coppia domanda/risposta dalla sessione
-DSH (file session.v4.jsonl.zstd, decompresso con zstd) e la passa a
-cattura-note.py, che ne ricava una nota della base mee-know.
-Se qualcosa non torna esce 0 in silenzio: non blocca mai il turno.
+"""Stop hook for DSH: hand the last question/answer pair to cattura-note.py.
+
+OPTIONAL: this is the wrapper for the optional Stop hook, which sends the last
+exchange to the Groq API. It is not installed by the installers. It reads the
+DSH session file (``session.v4.jsonl.zstd``, via ``zstd``) and passes the pair
+to ``cattura-note.py`` next to it. Exits 0 silently on any problem: never blocks
+the turn.
 """
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 
@@ -40,7 +44,7 @@ def sessione_piu_recente(sid: str) -> str:
 def ultima_coppia(percorso: str) -> tuple[str, str]:
     utente, assistente = "", ""
     try:
-        zstd = os.environ.get("ZSTD_BIN") or "/opt/homebrew/bin/zstd"
+        zstd = os.environ.get("ZSTD_BIN") or shutil.which("zstd") or "zstd"
         r = subprocess.run([zstd, "-dc", percorso], capture_output=True, text=True, timeout=20)
         for riga in (r.stdout or "").splitlines():
             try:

@@ -2,9 +2,10 @@
 // of the model.
 //
 // On every llm/stream call the plugin takes the last user message, calls
-// `mee-know context "<text>"` with a 25 s timeout and prepends a system
-// message with the block. It never throws and never blocks: if the CLI
-// fails or times out, the turn continues with the messages unchanged.
+// `mee-know context -- "<text>"` with a 25 s timeout and prepends a system
+// message with the block, cut to MEE_KNOW_MAX_BYTES (7500 by default) at a line
+// boundary. It never throws and never blocks: if the CLI fails or times out,
+// the turn continues with the messages unchanged.
 //
 // Install: copy or symlink this folder to ~/.dsh/plugins/mee-know/ (see
 // hooks/README.md). The CLI is found through MEE_KNOW_BIN, then next to the
@@ -16,7 +17,30 @@ import { fileURLToPath } from "node:url";
 
 const TIMEOUT_MS = 25000;
 const MAX_BUFFER = 8 * 1024 * 1024;
+const DEFAULT_CAP = 7500;
 const HERE = dirname(fileURLToPath(import.meta.url));
+
+function cap() {
+  const value = Number.parseInt(process.env.MEE_KNOW_MAX_BYTES || "", 10);
+  if (Number.isFinite(value)) return value > 0 ? value : 0;
+  return DEFAULT_CAP;
+}
+
+function capText(text) {
+  const limit = cap();
+  if (!limit || Buffer.byteLength(text, "utf8") <= limit) return text;
+  const marker = `... [mee-know: block cut at ${limit} bytes (MEE_KNOW_MAX_BYTES)]`;
+  const room = limit - Buffer.byteLength(marker, "utf8") - 1;
+  const kept = [];
+  let used = 0;
+  for (const line of text.split("\n")) {
+    const size = Buffer.byteLength(line, "utf8") + 1;
+    if (used + size > room) break;
+    kept.push(line);
+    used += size;
+  }
+  return `${kept.join("\n")}\n${marker}`;
+}
 
 function bin() {
   if (process.env.MEE_KNOW_BIN) return process.env.MEE_KNOW_BIN;
@@ -53,13 +77,13 @@ function lastUser(messages) {
 
 function block(prompt) {
   try {
-    const output = execFileSync(bin(), ["context", prompt], {
+    const output = execFileSync(bin(), ["context", "--", prompt], {
       encoding: "utf8",
       timeout: TIMEOUT_MS,
       maxBuffer: MAX_BUFFER,
       stdio: ["ignore", "pipe", "ignore"],
     });
-    return String(output || "").trim();
+    return capText(String(output || "").trim());
   } catch {
     return "";
   }
@@ -70,20 +94,20 @@ export function apply(ctx) {
   return ctx.on(
     "llm/stream",
     (options, next) => {
-      let next_options = options;
+      let nextOptions = options;
       try {
         const messages = Array.isArray(options?.messages) ? options.messages : [];
         const prompt = lastUser(messages);
         if (prompt) {
           const context = block(prompt);
           if (context) {
-            next_options = { ...options, messages: [{ role: "system", content: context }, ...messages] };
+            nextOptions = { ...options, messages: [{ role: "system", content: context }, ...messages] };
           }
         }
       } catch {
         // A hook must never take the turn down with it.
       }
-      return next(next_options);
+      return next(nextOptions);
     },
     { global: true },
   );
