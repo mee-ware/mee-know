@@ -64,14 +64,17 @@ ranking; `grep` skips it.
   Ollama, LM Studio or any compatible server). Any embedding model behind that
   endpoint can replace it; Qwen 0.6B is only the fast default we use on a Mac.
 
-## Also inspired by
+## With thanks: Flint
 
-- **Flint** — https://github.com/JustVugg/flint — Apache-2.0, Copyright 2026
-  JustVugg. Ideas only, no code copied: a memory tied to the file it describes,
-  skipped when that file changes (our `source` / `source_hash` frontmatter,
-  `mee-know link` and the stale check in `lint`), and a byte cap on what goes
-  into the context (our `MEE_KNOW_MAX_BYTES`). Read on 25/12/2026 at commit
-  610f68a.
+- **Flint** — https://github.com/JustVugg/flint — by JustVugg — Apache-2.0,
+  Copyright 2026 JustVugg. Read on 25/12/2026 at commit 610f68a.
+  Thank you to its author: two ideas of Flint live in mee-know since v1.8
+  (25/12/2026), ideas only and our own code, nothing copied. A memory tied to
+  the file it describes, skipped when that file changes (our `source` /
+  `source_hash` frontmatter, `mee-know link` and the stale check in `lint`),
+  and a byte cap on what goes into the context (our `MEE_KNOW_MAX_BYTES`).
+
+## Also inspired by
 
 - **Open Knowledge Format (OKF)** — Google Cloud, spec v0.1 published in June
   2026: https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf
