@@ -26,10 +26,17 @@ SEMANTIC_POOL = 12
 
 
 def _rel(path: Path) -> str:
+    """A note path relative to the memory, always with forward slashes.
+
+    The block, the results, the state and the [[links]] all quote this string:
+    on Windows ``str(Path)`` yields backslashes, and a note linked as
+    ``[[booking/x]]`` would then not resolve, nor would the same state file work
+    on two systems.
+    """
     try:
-        return str(path.relative_to(config.BASE))
+        return path.relative_to(config.BASE).as_posix()
     except ValueError:
-        return str(path)
+        return path.as_posix()
 
 
 def _first_segment(rel: str) -> str:

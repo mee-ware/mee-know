@@ -28,7 +28,8 @@ def conflict_candidates(
 ) -> Tuple[List[Dict[str, Any]], List[str]]:
     raw = frontmatter.read_text(path)
     meta, body = frontmatter.split(raw)
-    rel = str(path.relative_to(config.BASE)) if config.BASE in path.parents else str(path)
+    rel = (path.relative_to(config.BASE).as_posix()
+           if config.BASE in path.parents else path.as_posix())
     head = " ".join(
         str(value) for value in (
             meta.get("name"), meta.get("title"), meta.get("description"), frontmatter.first_heading(body)
@@ -151,7 +152,7 @@ def review_notes() -> List[Tuple[str, str, str]]:
         raw = frontmatter.read_text(path)
         meta, body = frontmatter.split(raw)
         out.append((
-            str(path.relative_to(config.BASE)),
+            path.relative_to(config.BASE).as_posix(),
             time.strftime("%d/%m", time.localtime(mtime)),
             frontmatter.title_of(meta, body, path.stem),
         ))
@@ -330,5 +331,5 @@ def ingest(source_file: Path, area: Optional[str]) -> Tuple[str, List[str]]:
         if target.exists():
             continue
         target.write_text(body_text, encoding="utf-8")
-        written.append(str(target.relative_to(config.BASE)))
+        written.append(target.relative_to(config.BASE).as_posix())
     return "", written

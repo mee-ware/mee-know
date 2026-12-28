@@ -48,9 +48,23 @@ jobs:
           python -m pip install ruff
           python -m ruff check .
 
-      - name: Test suite and audit
+      - name: Audit (keys, private paths, ruff)
         shell: bash
-        run: bash scripts/check.sh
+        run: bash scripts/check.sh --audit-only
+
+      # One step per module: when something is red, the step name says where.
+      - name: Tests - core
+        run: python -m unittest -v tests.test_mee_know
+      - name: Tests - engine
+        run: python -m unittest -v tests.test_v19_engine
+      - name: Tests - sources
+        run: python -m unittest -v tests.test_v19_sources
+      - name: Tests - hooks
+        run: python -m unittest -v tests.test_v19_hooks
+      - name: Tests - docs and semantic
+        run: python -m unittest -v tests.test_v19_docs
+      - name: Tests - optional stop hook
+        run: python -m unittest -v tests.test_cattura_note
 
       - name: Installer (dry run, install, check, self-test)
         shell: bash

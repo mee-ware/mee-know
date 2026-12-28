@@ -6,6 +6,9 @@
 # 3. run ruff when it is installed (CI installs it; nothing is required locally);
 # 4. run the unit tests and exit with their result.
 #
+# With --audit-only it stops after step 3: CI runs the audit and the test
+# modules as separate steps, so a red run says which part is red.
+#
 # Works from any directory, and on Windows through Git Bash: the interpreter is
 # `python3` when it exists and `python` when it does not (Windows runners).
 set -u
@@ -50,6 +53,11 @@ elif command -v ruff >/dev/null 2>&1; then
   ruff check . || exit 1
 else
   printf 'check.sh: ruff not installed, skipping the lint step\n'
+fi
+
+if [ "${1:-}" = "--audit-only" ]; then
+  printf 'check.sh: audit only, tests skipped\n'
+  exit 0
 fi
 
 "$PY" -m unittest discover -s tests -v
