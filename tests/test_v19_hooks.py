@@ -111,7 +111,12 @@ class InstallerTest(support.Case):
             path = ROOT / name
             self.assertTrue(path.is_file(), "missing " + name)
             if name.endswith(".sh"):
-                check = subprocess.run(["bash", "-n", str(path)], capture_output=True, text=True, encoding="utf-8")
+                # POSIX path: MSYS bash treats backslashes in the argument as
+                # escapes and fails on D:\\a\\mee-know\\... without saying why.
+                check = subprocess.run(
+                    ["bash", "-n", path.relative_to(ROOT).as_posix()],
+                    capture_output=True, text=True, encoding="utf-8", cwd=str(ROOT),
+                )
                 self.assertEqual(check.returncode, 0, check.stderr)
         if os.name != "nt":   # Windows has no executable bit to check
             self.assertTrue(os.access(str(ROOT / "scripts" / "install.sh"), os.X_OK))
