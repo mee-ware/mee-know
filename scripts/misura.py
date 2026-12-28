@@ -4,7 +4,10 @@
 Usage: python3 scripts/misura.py ["question"]
 Reads the notes folder from MEE_KNOW_DIR (or ~/.config/mee-know/env).
 """
-import os, subprocess, sys, time
+import os
+import subprocess
+import sys
+import time
 from pathlib import Path
 
 CLI = Path(__file__).resolve().parent.parent / "bin" / "mee-know"

@@ -12,3 +12,14 @@ node_modules/
 # stato locale (MEE_KNOW_STATE dentro il repo)
 .local/
 .mee-know/
+
+# local state and scratch from the v1.9 tooling
+.selftest/
+*.db
+*.db-wal
+*.db-shm
+.mee-log/
+prove-*.tsv
+
+# editable install artefacts
+*.egg-info/
