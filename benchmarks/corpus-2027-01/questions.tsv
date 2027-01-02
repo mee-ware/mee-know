@@ -1,0 +1,145 @@
+# question<TAB>expected-note<TAB>note (third column ignored by scripts/misura-precisione.py)
+# One line per case: paraphrased English question, expected note stem.
+# Trap questions have an empty expected-note and 'trap' in the ignored third column: the right answer is no result.
+where should the wording of a new form label come from before you invent it?	ui-copy-and-translations-research-first
+what do you do before translating an interface string into another language?	ui-copy-and-translations-research-first
+what should be noted next to a phrase when no existing product uses anything similar?	ui-copy-and-translations-research-first
+is it fine to edit a file inside an installed library?	never-hand-edit-dependencies
+what is the right way to keep a fix in a third-party package after an update?	never-hand-edit-dependencies
+if a correction in a package disappeared, what should be examined first?	never-hand-edit-dependencies
+may I push an update to customers right after the tests turn green?	prove-everything-before-release
+what has to happen before code reaches the production server?	prove-everything-before-release
+what do I do when something looks like a bug but may have been intended?	prove-everything-before-release
+how often should the test WordPress instance be booted during repeated attempts?	one-playground-server-kept-on
+why does a process started in the background die with the command, and what is used instead?	one-playground-server-kept-on
+what should the seed of the blueprint do on repeated runs?	one-playground-server-kept-on
+should I trust a model's reputation when translating a guide?	try-the-model-on-the-real-task
+what do I do if a model misses a single word on a sample sentence?	try-the-model-on-the-real-task
+is an automatic model router suitable for foreign-language texts?	try-the-model-on-the-real-task
+how much should I narrate while a task is running?	brief-replies-result-only
+what goes into the chat when a job finishes?	brief-replies-result-only
+where do intermediate updates belong?	brief-replies-result-only
+should I build a test bench around a command-line program that is installed?	use-the-tool-you-already-have
+what is the obligation about spending tokens?	use-the-tool-you-already-have
+what do I say when I wasted effort?	use-the-tool-you-already-have
+may a reply read out a web address or an identifier?	plain-words-in-replies
+how do I cite something in a spoken answer?	plain-words-in-replies
+what about code blocks in messages to the owner?	plain-words-in-replies
+what are the three checks before calling something done?	verify-a-change-before-delivery
+is it enough that the requested fix compiles?	verify-a-change-before-delivery
+what do I say if I could not try a delivery?	verify-a-change-before-delivery
+what do I do with a bug noticed while working on something else?	fix-defects-in-the-same-round
+is a misleading sentence in the settings screen a real defect?	fix-defects-in-the-same-round
+when should the archive be built after several corrections?	fix-defects-in-the-same-round
+do I need permission to repair a fault revealed by a test run?	fix-found-defects-without-asking
+which changes still need the owner's word?	fix-found-defects-without-asking
+how detailed should the report be?	fix-found-defects-without-asking
+can I improve how a widget behaves if I notice something?	no-unrequested-product-changes
+what is the three-step flow before changing what customers see?	no-unrequested-product-changes
+what do I quote before modifying something?	no-unrequested-product-changes
+a directory reviewer advises the opposite of what the owner ordered: what wins?	owner-decisions-beat-external-advice
+what do I do if I believe the owner is mistaken?	owner-decisions-beat-external-advice
+how do I start my reply when there is a contradiction?	owner-decisions-beat-external-advice
+the owner writes a question while I am running tools: what next?	stop-and-answer-a-question-first
+what does stay still mean?	stop-and-answer-a-question-first
+should I finish the current operation before replying?	stop-and-answer-a-question-first
+where do I look before telling the owner something?	check-before-stating-a-fact
+what if I cannot find the answer?	check-before-stating-a-fact
+is it acceptable to answer from memory?	check-before-stating-a-fact
+how many places must be searched before denying that a feature exists?	full-search-before-saying-missing
+what should I report about the scope of my search?	full-search-before-saying-missing
+a function seems absent after reading one file: may I say so?	full-search-before-saying-missing
+what must be done before creating a new asset?	reuse-before-writing
+which three lines should I record before writing code?	reuse-before-writing
+what if something already approved exists?	reuse-before-writing
+why is an outdated README not trustworthy about what a product does?	read-installer-and-tests-first
+what should be inspected before assuming a data model has to be built anew?	read-installer-and-tests-first
+why did searching table names in the wrong place fail?	read-installer-and-tests-first
+what metadata does a note need when it comes from an article?	notes-carry-source-and-kind
+is an AI-written digest acceptable as evidence?	notes-carry-source-and-kind
+how are contradictory notes told apart?	notes-carry-source-and-kind
+on which venues may a payment test script run?	tests-only-on-demo-data
+what if the easiest venue belongs to a real customer?	tests-only-on-demo-data
+what does a test script do with identifiers outside its list?	tests-only-on-demo-data
+how do I recognise the copy I am allowed to edit?	work-only-on-staging
+who puts the changes on the public site?	work-only-on-staging
+what if the coloured frame is missing on the page I opened?	work-only-on-staging
+how are lengthy test runs started on the machine?	long-tests-one-shot
+why not use an ampersand or nohup for a long task?	long-tests-one-shot
+where do I read the outcome of the run?	long-tests-one-shot
+which column widths must a widget check include?	test-narrow-widths
+what incident led to the rule about slim containers?	test-narrow-widths
+what does it mean when the screenshot only shows a placeholder button?	test-narrow-widths
+what has to be compared between the phone view for staff and the admin dashboard?	full-debug-across-surfaces
+what does a proper overall check cover?	full-debug-across-surfaces
+may I hand over a build with a known fault?	full-debug-across-surfaces
+where does the licence key block belong in the settings tab?	panel-usability-rules
+how should the active or invalid state be shown besides the text?	panel-usability-rules
+when should an action button be displayed?	panel-usability-rules
+what is the most effective way to make a copy of a page look identical?	pixel-perfect-reuse-source
+how do I find existing comparison utilities before writing one?	pixel-perfect-reuse-source
+why is copying the original stylesheet better than recreating the layout visually?	pixel-perfect-reuse-source
+why did a popup printed inside the content appear cut off?	overlays-attached-to-body
+where should a new popup be mounted before display?	overlays-attached-to-body
+which browser test widths are used for windows and overlays?	overlays-attached-to-body
+what is the first suspect when a centred box shows uneven empty space on each side?	suspect-box-sizing-on-lopsided-space
+what CSS property caused padding to add to a full-width element?	suspect-box-sizing-on-lopsided-space
+should I reuse the fix from a similar past bug without measuring?	suspect-box-sizing-on-lopsided-space
+what must be done after a test changes the language of a demo venue?	restore-demo-after-tests
+how is the old value verified afterwards?	restore-demo-after-tests
+how should a guide be handed over to the owner?	open-delivered-files
+is giving the file location in a message enough?	open-delivered-files
+which kind of interface is preferred to save tokens?	cli-before-api-before-mcp
+what is the last resort when neither a command nor an API exists?	cli-before-api-before-mcp
+when both a command-line tool and a connector exist, which one is kept?	cli-before-api-before-mcp
+can the plugin version be raised to tell two builds apart?	bump-version-only-when-published
+when is the version number allowed to change?	bump-version-only-when-published
+what replaces version bumping for cache busting?	bump-version-only-when-published
+what if the stylesheet on the running site differs from the repository?	compare-live-site-before-zip
+what must be done with a fix found only on the live site?	compare-live-site-before-zip
+why install a new release on the live site too?	compare-live-site-before-zip
+how many errors may the official check report before an upload?	plugin-check-before-upload
+what must be reported besides errors?	plugin-check-before-upload
+what if the local verification cannot run?	plugin-check-before-upload
+after a failed line in the browser script, should I reboot the test server?	playground-test-loop
+which two interface languages are checked in the calendar test?	playground-test-loop
+what is done at the end to stop the test instance?	playground-test-loop
+why does curl show a redirect instead of the page?	playground-needs-a-browser
+which client should open the test pages?	playground-needs-a-browser
+how is the theme switched in the test recipe?	playground-needs-a-browser
+may I make a tiny real charge to check a subscription flow?	payment-tests-only-test-mode
+which keys are used for webhook tests?	payment-tests-only-test-mode
+what should a handoff sheet contain so another model can resume?	desk-current-work-sheet
+is the sheet appended to or rewritten?	desk-current-work-sheet
+what happens to the sheet when the job ends?	desk-current-work-sheet
+what do I do at the end of a long job I promised to report?	keep-promises-and-notify
+what is checked before closing a turn?	keep-promises-and-notify
+what happens to an idea dictated from the phone?	voice-ideas-become-notes
+should a new idea be added at the bottom of an existing note?	voice-ideas-become-notes
+what if a spoken idea contradicts an older note?	voice-ideas-become-notes
+when exactly should the Turnstile token be requested?	fresh-captcha-token-before-send
+why does a token taken at page load fail?	fresh-captcha-token-before-send
+what polling pattern waits for the new token?	fresh-captcha-token-before-send
+what must be applied to the database before code reading new columns goes out?	apply-migrations-before-deploy
+what should the panel show when the server does not confirm an operation?	apply-migrations-before-deploy
+are migrations safe to run twice?	apply-migrations-before-deploy
+how do I configure a custom domain in a cloud hosting dashboard?		trap
+what is the refund policy for annual subscriptions?		trap
+which font sizes does the mobile application use?		trap
+how do I set up a database replication cluster?		trap
+what should a git commit message look like?		trap
+how do I rotate an API key stored in a vault?		trap
+how do I restore a database from a backup?		trap
+which colour palette should marketing emails use?		trap
+how do I join a video meeting without a camera?		trap
+what is the minimum PHP version the plugin supports?		trap
+how do I create a WordPress multisite network?		trap
+what should I write in a changelog entry?		trap
+how do I configure DNS records for a mail server?		trap
+what is the required password length for accounts?		trap
+how do I translate a plugin with the WordPress command line?		trap
+what are the rules for naming branches in git?		trap
+how do I compress images to WebP before upload?		trap
+what should the onboarding email to a new customer say?		trap
+how do I request a VAT invoice from a supplier?		trap
+which caching plugin settings should a site use?		trap
