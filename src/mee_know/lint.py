@@ -31,7 +31,9 @@ def note_files() -> List[Path]:
             if not name.startswith(".") and name not in config.SKIP_DIRS
         )
         for name in sorted(files):
-            if name.endswith(".md"):
+            if name.endswith(".md") and not (
+                name.lower() in config.OKF_RESERVED and Path(root) == config.BASE
+            ):
                 found.append(Path(root) / name)
     return found
 
@@ -67,11 +69,18 @@ def report() -> Dict[str, Any]:
     stale: List[str] = []
     unverifiable: List[str] = []
     trigger_warnings: List[str] = []
+    okf_issues: List[str] = []
     cache = sources.DigestCache(_NullDb())
     for path in paths:
         raw = frontmatter.read_text(path)
         meta, body = frontmatter.split(raw)
         records.append((path, meta, body, raw))
+        okf = frontmatter.parse_okf(raw)
+        for issue in okf["issues"]:
+            okf_issues.append("{} -> {}".format(_rel(path), issue))
+        if frontmatter.is_stale_after(okf["stale_after"]):
+            okf_issues.append("{} -> stale_after passed ({})".format(
+                _rel(path), okf["stale_after"]))
         if not (meta.get("name") or meta.get("title")) or not meta.get("description"):
             missing.append(_rel(path))
         # A note with no source has nothing to verify: only notes that *follow*
@@ -108,6 +117,9 @@ def report() -> Dict[str, Any]:
     broken: List[str] = []
     ambiguous: List[str] = []
     inbound: Dict[str, int] = {stem: 0 for path, stem in by_path.items() if "/" not in stem}
+    #: Obsidian backlinks: note stem -> notes that link to it. The lint already
+    #: resolves wikilinks unambiguously, so this is exact, not a guess.
+    backlinks: Dict[str, List[str]] = {stem: [] for stem in inbound}
     for path, _meta, _body, raw in records:
         stem = path.stem
         for match in LINK_RE.finditer(raw):
@@ -124,6 +136,7 @@ def report() -> Dict[str, Any]:
                 for real in resolved:
                     if real != stem:
                         inbound[real] = inbound.get(real, 0) + 1
+                        backlinks.setdefault(real, []).append(_rel(path))
 
     by_name: Dict[str, List[str]] = {}
     for path, meta, _body, _raw in records:
@@ -142,9 +155,11 @@ def report() -> Dict[str, Any]:
         "missing_frontmatter": missing,
         "duplicate_names": duplicates,
         "orphans": orphans,
+        "backlinks": {stem: sorted(set(sources)) for stem, sources in backlinks.items()},
         "stale_sources": stale,
         "unverifiable_sources": unverifiable,
         "trigger_warnings": trigger_warnings,
+        "okf_issues": okf_issues,
     }
 
 

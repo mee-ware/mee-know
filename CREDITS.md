@@ -49,10 +49,12 @@ against the project's own page on 2026-12-14.
 
 ## Optional semantic backend (local embeddings, called by the code today)
 
-The default backend is `auto`: mee-know computes the note embeddings through an
-OpenAI-compatible endpoint, saves the vectors in `note-vectors.npz` next to its
-state, and fuses the meaning ranking with BM25 words; when the endpoint does
-not answer it uses words only. `MEE_KNOW_BACKEND=semantic` forces the meaning
+The default backend is `auto`: mee-know computes one embedding per note chunk
+through an OpenAI-compatible endpoint, saves them in the `vectors` table of
+`index.db` (SQLite, in the state directory), and fuses the meaning ranking with
+BM25 words by Reciprocal Rank Fusion (k=60); when the endpoint does not answer
+it uses words only. Queries carry the Qwen3 `Instruct:`/`Query:` prefix,
+documents are embedded bare. `MEE_KNOW_BACKEND=semantic` forces the meaning
 ranking; `grep` skips it.
 
 - **Agent Memory** — https://github.com/rohitg00/agentmemory — Apache-2.0.

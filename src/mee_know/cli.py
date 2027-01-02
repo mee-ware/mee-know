@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from typing import Any, List, Optional
 
-from . import __version__, config, engine, extras, lint, state
+from . import __version__, briefing, config, engine, extras, lint, okf, state
 from .index import Index
 
 
@@ -202,6 +202,10 @@ def cmd_lint(args: argparse.Namespace) -> int:
     section("stale sources", result["stale_sources"])
     section("unverifiable sources", result["unverifiable_sources"])
     section("trigger warnings", result["trigger_warnings"])
+    section("OKF warnings (informational)", result.get("okf_issues", []))
+    links = ["{} <- {}".format(stem, ", ".join(sources))
+             for stem, sources in sorted(result.get("backlinks", {}).items()) if sources]
+    section("backlinks (notes linking to a note)", links)
     section("duplicate names", ["{}".format(", ".join(item)) for item in result["duplicate_names"]])
     print("orphan notes (no incoming [[links]]): {}".format(len(result["orphans"])))
     for item in result["orphans"][:limit]:
@@ -246,6 +250,65 @@ def cmd_link(args: argparse.Namespace) -> int:
     print("mee-know: {} follows {} (sha256 {})".format(
         Path(args.note).name, args.source, value[:12]))
     return 0
+
+
+def cmd_briefing(args: argparse.Namespace) -> int:
+    """Write a bounded, marked briefing into an agent instructions file."""
+    index = Index(state.connect())
+    index.refresh()
+    if not args.write:
+        sys.stdout.write(briefing.build(index))
+        sys.stdout.write("\n")
+        return 0
+    path = Path(args.file).expanduser()
+    result = briefing.write(path, index)
+    if args.json:
+        _json(result)
+    elif result.get("error"):
+        print("mee-know: cannot write briefing ({})".format(result["error"]), file=sys.stderr)
+    else:
+        print("briefing {} -> {} ({} bytes)".format(
+            "updated" if result["changed"] else "unchanged", result["file"], result["bytes"]))
+    return 1 if result.get("error") else 0
+
+
+def cmd_related(args: argparse.Namespace) -> int:
+    """Obsidian-style related notes, from cached vectors or word overlap."""
+    index = Index(state.connect())
+    index.refresh()
+    rows = index.related(args.note, args.limit)
+    if args.json:
+        _json(rows)
+    elif not rows:
+        print('mee-know: no related notes for "{}"'.format(args.note))
+    else:
+        for row in rows:
+            print("{}  {:.3f}  {}  [{}]".format(
+                row["path"], row["score"], row["title"], row["mode"]))
+    return 0
+
+
+def cmd_okf(args: argparse.Namespace) -> int:
+    """Preview (or write) the OKF v0.2 catalog and its event-log entry."""
+    index = Index(state.connect())
+    stats = index.refresh()
+    if not args.write:
+        entry = okf.log_entry(index, stats.stamp)
+        if args.json:
+            _json({"catalog": okf.catalog(index, stats.stamp), "entry": entry})
+        else:
+            sys.stdout.write(okf.catalog(index, stats.stamp))
+            print("\n" + entry, file=sys.stderr)
+        return 0
+    result = okf.write(index, stats.stamp)
+    if args.json:
+        _json(result)
+    elif result.get("error"):
+        print("mee-know: cannot write OKF catalog ({})".format(result["error"]), file=sys.stderr)
+    else:
+        print("written: {} ({} notes)".format(result["index"], result["notes"]))
+        print("logged: {}".format(result["log"]))
+    return 1 if result.get("error") else 0
 
 
 def cmd_ingest(args: argparse.Namespace) -> int:
@@ -333,6 +396,29 @@ def build_parser() -> argparse.ArgumentParser:
     link.add_argument("note")
     link.add_argument("source")
     link.set_defaults(func=cmd_link)
+
+    briefing_parser = sub.add_parser(
+        "briefing", help="write a bounded briefing into AGENTS.md / CLAUDE.md")
+    briefing_parser.add_argument("--file", default="AGENTS.md",
+                                 help="instructions file (default: AGENTS.md)")
+    briefing_parser.add_argument("--write", action="store_true",
+                                 help="write instead of printing to stdout")
+    briefing_parser.add_argument("--json", action="store_true")
+    briefing_parser.set_defaults(func=cmd_briefing)
+
+    related = sub.add_parser(
+        "related", help="Obsidian-style related notes (cached vectors or word overlap)")
+    related.add_argument("note", help="note path or unique file name")
+    related.add_argument("--limit", type=int, default=5)
+    related.add_argument("--json", action="store_true")
+    related.set_defaults(func=cmd_related)
+
+    okf_parser = sub.add_parser(
+        "okf", help="preview or write the OKF v0.2 index.md catalog and log.md entry")
+    okf_parser.add_argument("--write", action="store_true",
+                            help="write the reserved files into MEE_KNOW_DIR")
+    okf_parser.add_argument("--json", action="store_true")
+    okf_parser.set_defaults(func=cmd_okf)
 
     ingest = sub.add_parser("ingest", help="optional: turn a source file into notes")
     ingest.add_argument("file")

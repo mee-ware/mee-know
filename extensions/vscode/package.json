@@ -1,0 +1,60 @@
+{
+  "name": "mee-know",
+  "displayName": "mee-know (CLI context)",
+  "description": "Put your local markdown knowledge base in front of VS Code chat by running the mee-know CLI. No MCP server, no tool definitions, no dependencies.",
+  "version": "0.1.0",
+  "publisher": "mee-ware",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/mee-ware/mee-know" },
+  "engines": { "vscode": "^1.109.0" },
+  "categories": ["Other"],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "mee-know.context",
+        "title": "mee-know: Open chat with context for a question"
+      },
+      {
+        "command": "mee-know.showContext",
+        "title": "mee-know: Show the context block in an editor"
+      },
+      {
+        "command": "mee-know.briefing",
+        "title": "mee-know: Refresh the briefing in the instructions file"
+      },
+      {
+        "command": "mee-know.status",
+        "title": "mee-know: Show status"
+      }
+    ],
+    "chatSkills": [
+      { "path": "./skills/mee-know/SKILL.md" }
+    ],
+    "configuration": {
+      "title": "mee-know",
+      "properties": {
+        "mee-know.cliPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the mee-know CLI. Empty: use MEE_KNOW_BIN, then bin/mee-know in the checkout, then PATH."
+        },
+        "mee-know.maxBytes": {
+          "type": "number",
+          "default": 7500,
+          "description": "Byte cap of the block, the same MEE_KNOW_MAX_BYTES the CLI and the hooks use."
+        },
+        "mee-know.timeoutMs": {
+          "type": "number",
+          "default": 10000,
+          "description": "Kill the CLI after this many milliseconds; a broken endpoint must never cost the turn."
+        },
+        "mee-know.instructionsFile": {
+          "type": "string",
+          "default": "AGENTS.md",
+          "description": "Workspace-relative instructions file refreshed by 'mee-know: Refresh the briefing'. Also accepts .github/copilot-instructions.md or CLAUDE.md."
+        }
+      }
+    }
+  }
+}

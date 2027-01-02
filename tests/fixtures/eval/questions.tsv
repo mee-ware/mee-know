@@ -1,0 +1,51 @@
+# Shipped P0 eval corpus: 24 paraphrased questions + 24 don't-know traps.
+# Synthetic fake data only. Format: question<TAB>expected-note-stem (or '-' for a trap).
+# Measurement: python3 scripts/eval.py --backend grep
+when the booking has no free rows what does the widget display	no-availability
+staff manually closes a date in the admin panel	closed-dates-by-hand
+how many guests can one slot take	group-size-limit
+a date is full, is there a waitlist and an email	waitlist
+how many hours before the date can I get a full refund	refund-window
+what percentage of the total is the deposit	deposit-rule
+invoice number format year and zero padded sequence	invoice-numbering
+unpaid invoice reminder after thirty days	late-payment
+five minute ttl invalidated after save	cache-ttl
+does each session have its own last block cache	session-cache
+single flight lock and jitter on refresh	stampede-guard
+boot warmup bound of fifty notes	warmup
+blue and green slots switch after health check	blue-green
+do migrations run before the workers	migration-order
+flags default off and need owner and expiry	feature-flags
+fifteen minutes to roll back and open a postmortem	rollback
+access token twenty minutes refresh fourteen days	token-expiry
+reset link valid thirty minutes single use	password-reset
+only admin edits roles viewer editor	roles
+five login attempts per minute per ip	rate-limit
+accents stripped and plural prefix matches	prefix-matching
+reciprocal rank fusion k sixty ranked lists	fusion
+long notes embedded as overlapping passages not truncated	chunk-embeddings
+human reviewed machine confirmed trust tiers	trust-tiers
+what is the quokka breeding rhythm for the zeppelin hangar	-
+how does the xylophone orchestra tune the asteroid greenhouse	-
+what does the volcano bakery sell in the triceratops marmalade	-
+where is the submarine vineyard neutrino ledger kept	-
+what repairs the clockwork giraffe in the obsidian planetarium	-
+when did the meteorology choir adopt the platypus anthem	-
+why does the holographic cactus carry a tungsten umbrella	-
+can a kazoo federation ban the chlorophyll parade	-
+how many obsidian walruses protect the nebula lighthouse	-
+what color is the quark tapestry in the fjord monastery	-
+what trapezoid ambassador signed the papyrus armistice	-
+where does the velvet comet park a granite bicycle	-
+what feeds the tungsten moth inside the basalt aquarium	-
+when will the rhubarb zeppelin visit the quartz canyon	-
+why is the magnolia telescope allergic to plutonium pollen	-
+can the sapphire ferret decode the amber hieroglyphs	-
+how much does the cinnamon asteroid weigh in goblet units	-
+what is the marzipan protocol for migrating flamingos	-
+what onyx librarian invented the samovar alphabet	-
+where did the lavender glacier hide the titanium accordion	-
+what measured the cobweb humidity of the bamboo meteor	-
+when does the porcelain squid inspect the obsidian orchard	-
+why did the peppermint comet skip the tungsten symphony	-
+can a zirconium badger certify the nebula vineyard	-

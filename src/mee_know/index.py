@@ -8,20 +8,23 @@ full reads per note per message before.
 
 from __future__ import annotations
 
+import json
 import math
 import os
 import re
 import sqlite3
+import struct
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from . import config, frontmatter, sources, text
-from .embed import cosine, embed
+from .embed import chunk_text, cosine, embed, embed_query
 
-SUPERSEDED = {"superseded", "obsoleta", "obsoleto"}
-VECTOR_CHARS = 6000
-VECTOR_BATCH = 16
+#: OKF ``status: deprecated`` plus the pre-OKF spellings kept for old notes.
+SUPERSEDED = {"deprecated", "superseded", "obsoleta", "obsoleto"}
+#: Chunks, not notes: a batch is one HTTP call to the local endpoint.
+VECTOR_BATCH = 32
 SEMANTIC_POOL = 12
 
 
@@ -96,6 +99,8 @@ class Index:
             for name in sorted(files):
                 if not name.lower().endswith(".md") or name.startswith("."):
                     continue
+                if name.lower() in config.OKF_RESERVED and Path(root) == config.BASE:
+                    continue
                 path = Path(root) / name
                 info = sources.file_state(path)
                 if info is None:
@@ -131,27 +136,36 @@ class Index:
 
     def _store(self, rel: str, path: Path, mtime_ns: int, size: int, raw: str) -> None:
         meta, body = frontmatter.split(raw)
+        okf = frontmatter.parse_okf(raw)
         tokens = re.findall(r"[a-z0-9]+", text.fold(raw))
         head = " ".join(
             str(meta.get(key) or "") for key in ("name", "title", "description", "aliases")
         )
+        if okf["tags"]:
+            head += " " + " ".join(okf["tags"])
         head = head or (body.split("\n", 1)[0] if body else "")
         body_start = raw[: len(raw) - len(body)].count("\n") if body else 0
         self.db.execute(
             "INSERT OR REPLACE INTO notes (path, mtime_ns, size, title, description,"
             " aliases, status, trigger, source, source_hash, source_root, body,"
-            " body_start, dl, head) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            " body_start, dl, head, okf_type, tags, stale_after, generated_by,"
+            " generated_at, verified_by, trust, okf_sources)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 rel, mtime_ns, size,
                 frontmatter.title_of(meta, body, path.stem),
                 meta.get("description", ""),
                 ",".join(frontmatter.aliases_of(meta)),
-                meta.get("status", "").strip().casefold(),
+                frontmatter.normalize_status(meta.get("status", "")),
                 meta.get("trigger", ""),
                 meta.get("source", ""),
                 (meta.get("source_hash") or "").strip().lower(),
                 meta.get("source_root", ""),
                 body, body_start, len(tokens), text.fold(head),
+                okf["type"], ",".join(okf["tags"]), okf["stale_after"],
+                okf["generated_by"], okf["generated_at"],
+                ",".join(str(entry.get("by") or "") for entry in okf["verified"]),
+                okf["trust"], json.dumps(okf["sources"], ensure_ascii=False),
             ),
         )
         self.db.execute("DELETE FROM postings WHERE path = ?", (rel,))
@@ -212,7 +226,7 @@ class Index:
         }
 
     def live_rows(self) -> List[sqlite3.Row]:
-        """Notes that may be injected: not superseded, not stale."""
+        """Notes that may be injected: not deprecated, not stale."""
         self.superseded = []
         self.unverifiable = []
         live: List[sqlite3.Row] = []
@@ -220,6 +234,9 @@ class Index:
             rel = row["path"]
             if (row["status"] or "") in SUPERSEDED:
                 self.superseded.append(rel)
+                continue
+            if frontmatter.is_stale_after(row["stale_after"] or ""):
+                self.unverifiable.append((rel, "stale_after"))
                 continue
             if row["source_hash"]:
                 note = config.BASE / rel
@@ -324,6 +341,9 @@ class Index:
         return sorted(scores.items(), key=lambda item: (-item[1], item[0]))
 
     def keyword_score(self, terms: Sequence[str]) -> Dict[str, float]:
+        """Head-hit ranking for RRF. The 8.0/1.5 only *order* this list now;
+        they are no longer added to BM25 or cosine scores (see ``rrf``).
+        """
         scores: Dict[str, float] = {}
         heads = {
             row["path"]: set((row["head"] or "").split())
@@ -342,47 +362,119 @@ class Index:
 
     # -- semantic ------------------------------------------------------
 
-    def _vector(self, row: sqlite3.Row) -> Optional[List[float]]:
-        import struct
-        stored = self.db.execute(
-            "SELECT dim, data FROM vectors WHERE path = ?", (row["path"],)
-        ).fetchone()
-        if stored:
-            return list(struct.unpack("<%df" % stored["dim"], stored["data"]))
-        return None
+    def _vectors(self, path: str) -> List[List[float]]:
+        """All chunk vectors of a note, in chunk order."""
+        out: List[List[float]] = []
+        for stored in self.db.execute(
+            "SELECT dim, data FROM vectors WHERE path = ? ORDER BY chunk", (path,)
+        ):
+            try:
+                out.append(list(struct.unpack("<%df" % stored["dim"], stored["data"])))
+            except (struct.error, TypeError, ValueError):
+                continue
+        return out
+
+    def _chunks(self, row: sqlite3.Row) -> List[str]:
+        """Document side: title + description + tags prefix every passage."""
+        head = " ".join(
+            str(row[key] or "") for key in ("title", "description", "tags")
+        ).strip()
+        return chunk_text(row["body"] or "", head)
 
     def _ensure_vectors(self, rows: Sequence[sqlite3.Row]) -> bool:
-        import struct
-        missing = [row for row in rows if self._vector(row) is None]
-        for start in range(0, len(missing), VECTOR_BATCH):
-            batch = missing[start : start + VECTOR_BATCH]
-            vectors = embed([(row["body"] or "")[:VECTOR_CHARS] for row in batch])
-            if vectors is None:
+        """Embed missing chunk passages in bounded batches, then cache them."""
+        pending: List[Tuple[str, int, str]] = []
+        for row in rows:
+            stored = self._vectors(row["path"])
+            for number, passage in enumerate(self._chunks(row)):
+                if number < len(stored):
+                    continue
+                pending.append((row["path"], number, passage))
+        for start in range(0, len(pending), VECTOR_BATCH):
+            batch = pending[start : start + VECTOR_BATCH]
+            vectors = embed([passage for _path, _number, passage in batch])
+            if vectors is None or len(vectors) != len(batch):
                 return False
-            for row, vector in zip(batch, vectors):
+            for (path, number, _passage), vector in zip(batch, vectors):
+                if not vector:
+                    return False
                 self.db.execute(
-                    "INSERT OR REPLACE INTO vectors (path, dim, data) VALUES (?,?,?)",
-                    (row["path"], len(vector), struct.pack("<%df" % len(vector), *vector)),
+                    "INSERT OR REPLACE INTO vectors (path, chunk, dim, data)"
+                    " VALUES (?,?,?,?)",
+                    (path, number, len(vector),
+                     struct.pack("<%df" % len(vector), *vector)),
                 )
             self.db.commit()
         return True
 
     def semantic(self, question: str, rows: Sequence[sqlite3.Row]) -> Optional[List[str]]:
+        """Rank notes by their best-scoring chunk against a prefixed query."""
         if not rows:
             return None
         if not self._ensure_vectors(rows):
             return None
-        query = embed([question])
-        if not query:
+        query = embed_query(question)
+        if not query or not query[0]:
             return None
         scored = []
         for row in rows:
-            vector = self._vector(row)
-            if vector is None:
+            vectors = self._vectors(row["path"])
+            if not vectors:
                 continue
-            scored.append((cosine(vector, query[0]), row["path"]))
+            best = max(cosine(vector, query[0]) for vector in vectors)
+            scored.append((best, row["path"]))
         scored.sort(key=lambda item: (-item[0], item[1]))
         return [path for _score, path in scored[:SEMANTIC_POOL]]
+
+    # -- Obsidian-style related notes --------------------------------------
+
+    def _term_set(self, rel: str) -> set:
+        return {
+            row["term"] for row in self.db.execute(
+                "SELECT term FROM postings WHERE path = ?", (rel,)
+            )
+        }
+
+    def related(self, rel: str, limit: int = 5) -> List[Dict[str, Any]]:
+        """Notes close to ``rel``: cached chunk vectors, or word overlap.
+
+        Obsidian's "Smart Connections" style without a plugin and without a
+        network call: this reads the vectors already in SQLite (from a previous
+        semantic search) and never asks the endpoint to embed anything. With
+        no cached vectors it falls back to Jaccard over the posting terms,
+        which is what ``mee-know conflicts`` does with a different threshold.
+        """
+        rows = {row["path"]: row for row in self.live_rows()}
+        if rel not in rows:
+            hits = [path for path in rows
+                    if Path(path).stem.casefold() == Path(rel).stem.casefold()]
+            if len(hits) != 1:
+                return []
+            rel = hits[0]
+        vectors = {path: self._vectors(path) for path in rows}
+        target = vectors.get(rel) or []
+        if target:
+            scored: List[Tuple[float, str]] = []
+            for path, other in vectors.items():
+                if path == rel or not other:
+                    continue
+                score = max(cosine(a, b) for a in target for b in other)
+                scored.append((score, path))
+            mode = "vectors"
+        else:
+            scored = []
+            mode = "terms"
+        if len(scored) < 2:
+            own = self._term_set(rel)
+            scored = [(text.jaccard(own, self._term_set(path)), path)
+                      for path in rows if path != rel]
+            mode = "terms"
+        scored.sort(key=lambda item: (-item[0], item[1]))
+        return [
+            {"path": path, "title": rows[path]["title"] or path,
+             "score": round(score, 4), "mode": mode}
+            for score, path in scored[:max(1, limit)] if score > 0
+        ]
 
     # -- the one entry point -------------------------------------------
 
@@ -429,12 +521,28 @@ class Index:
         by_path: Dict[str, sqlite3.Row],
         semantic_names: Sequence[str],
     ) -> List[Tuple[str, int, str]]:
+        """Reciprocal Rank Fusion of three ranked lists.
+
+        BM25 scores, keyword counts and cosine similarities live on different,
+        unbounded scales: normalising them needed magic weights (8.0/1.5,
+        3.0/(r+1), 20.0/(r+1)) that had to be retuned per corpus. RRF only
+        uses ranks, so each list contributes ``weight / (k + rank)`` with k=60.
+        """
         folded = [text.fold(term) for term in terms]
-        scored = self.keyword_score(terms)
-        for rank, (path, _score) in enumerate(self.bm25(terms)[:20]):
-            scored[path] = scored.get(path, 0.0) + 3.0 / (rank + 1)
-        for rank, name in enumerate(semantic_names):
-            scored[name] = scored.get(name, 0.0) + 20.0 / (rank + 1)
+        keyword = self.keyword_score(terms)
+        keyword_rank = sorted(keyword, key=lambda path: (-keyword[path], path))
+        bm25_rank = [path for path, _score in self.bm25(terms)]
+        scored = rrf(
+            (bm25_rank, config.RRF_WEIGHT_BM25),
+            (keyword_rank, config.RRF_WEIGHT_KEYWORD),
+            (list(semantic_names), config.RRF_WEIGHT_SEMANTIC),
+        )
+        # OKF trust is a documented signal, not a tuning weight: a
+        # human-reviewed note wins a tie against an unverified one.
+        for path in scored:
+            row = by_path.get(path)
+            if row is not None:
+                scored[path] *= config.TRUST_BOOST.get(row["trust"] or "", 1.0)
         out: List[Tuple[str, int, str]] = []
         for path in sorted(scored, key=lambda key: (-scored[key], key)):
             row = by_path.get(path)
@@ -444,6 +552,17 @@ class Index:
             if evidence:
                 out.append(evidence)
         return out
+
+
+def rrf(*lists: Tuple[Sequence[str], float]) -> Dict[str, float]:
+    """Fuse ranked lists with ``weight / (k + rank)``, 1-based ranks."""
+    fused: Dict[str, float] = {}
+    for names, weight in lists:
+        if not weight:
+            continue
+        for rank, name in enumerate(names[: config.RRF_POOL], 1):
+            fused[name] = fused.get(name, 0.0) + weight / (config.RRF_K + rank)
+    return fused
 
 
 def _evidence(row: sqlite3.Row, folded_terms: Sequence[str]) -> Optional[Tuple[str, int, str]]:
