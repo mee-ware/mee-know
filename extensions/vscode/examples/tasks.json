@@ -1,0 +1,21 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "mee-know: write context block",
+      "type": "shell",
+      "command": "mee-know context -- '${input:question}' > .vscode/mee-know-context.md",
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent" },
+      "detail": "Runs the CLI and writes the bounded block to a file Copilot can attach. POSIX shell; on Windows use a small wrapper script."
+    }
+  ],
+  "inputs": [
+    {
+      "id": "question",
+      "type": "promptString",
+      "description": "The question to search the notes for",
+      "default": "how does the widget behave when there is no space?"
+    }
+  ]
+}

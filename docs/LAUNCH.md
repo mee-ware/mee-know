@@ -2,6 +2,14 @@
 
 Final versions from the OpenRouter Fusion review of the DeepSeek V4 Pro draft, 15/12/2026.
 
+> **Archived copy, kept verbatim for provenance.** The numbers in these launch
+> texts come from an early 8-question / 185-note run (and a 2,268-token
+> benchmark block, 8,670 for the full note map); a "typical block" of about
+> 1,600 tokens was that run's estimate. They are not the current measurements:
+> `README.md` and `docs/TUTORIAL.md` report the later 112-question run and an
+> average block of about 746 tokens. The two sets describe different runs, not
+> a contradiction in one run. Do not quote the figures below as current.
+
 ## 1) awesome-claude-code (PR)
 
 - [mee-know](https://github.com/mee-ware/mee-know) by [mee-ware](https://github.com/mee-ware) - Local markdown knowledge base. Before each answer, a hook injects your rules, note map, status and matching lines into context. Works with Claude Code, Codex, OpenCode and DeepSeek Harness. MIT, no API keys, no network calls at query time, optional local Qwen3 embeddings.

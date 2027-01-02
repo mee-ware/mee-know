@@ -12,6 +12,8 @@ Usage:
     python3 scripts/install.py --dry-run       # print what it would write
     python3 scripts/install.py --check         # compare installed files, exit 1 if different
     python3 scripts/install.py --only-cli      # link the command only
+    python3 scripts/install.py --skill         # Agent Skill for VS Code Copilot
+    python3 scripts/install.py --vscode        # VS Code CLI extension (no MCP)
     python3 scripts/install.py --root DIR      # install under DIR instead of $HOME
     python3 scripts/install.py --selftest      # run the CLI on examples/
 
@@ -60,6 +62,16 @@ MANIFEST: Dict[str, Tuple[str, List[Tuple[str, str]]]] = {
         [("hooks/dsh/index.js", ".dsh/plugins/mee-know/index.js")],
     ),
 }
+
+#: Opt-in, CLI-first extras for VS Code. Not in MANIFEST: they are not hooks,
+#: and no agent folder is required for them to make sense.
+SKILL_FILES = [("skills/mee-know/SKILL.md", ".copilot/skills/mee-know/SKILL.md")]
+VSCODE_DEST = ".vscode/extensions/mee-ware.mee-know-0.1.0"
+VSCODE_FILES = [
+    "package.json", "extension.js", "README.md",
+    "skills/mee-know/SKILL.md",
+    "examples/copilot-instructions.md", "examples/tasks.json",
+]
 
 HINTS = """
 Next steps
@@ -130,8 +142,37 @@ def install(root: Path, dry: bool, only: List[str]) -> int:
     return 0
 
 
+def extras_files(skill: bool, vscode: bool) -> List[Tuple[str, str]]:
+    """Sources and destinations of the opt-in VS Code / skill assets."""
+    out: List[Tuple[str, str]] = []
+    if skill:
+        out.extend(SKILL_FILES)
+    if vscode:
+        out.extend(("extensions/vscode/" + name, VSCODE_DEST + "/" + name)
+                   for name in VSCODE_FILES)
+    return out
+
+
+def install_extras(root: Path, dry: bool, skill: bool, vscode: bool) -> int:
+    files = extras_files(skill, vscode)
+    missing = [str(REPO / source) for source, _dest in files if not (REPO / source).is_file()]
+    if missing:
+        print("install: missing extras, touching none: {}".format(", ".join(missing)),
+              file=sys.stderr)
+        return 1
+    for source, dest in files:
+        print(copy_one(REPO / source, root / dest, dry))
+    return 0
+
+
 def check(root: Path) -> int:
     problems = 0
+    # Extras are opt-in: check only the ones that are actually installed.
+    for source, dest in extras_files(True, True):
+        target = root / dest
+        if target.exists() and not filecmp.cmp(str(REPO / source), str(target), shallow=False):
+            print("different: {}".format(target))
+            problems += 1
     for _host, (marker, files) in MANIFEST.items():
         if not (root / marker).exists():
             continue
@@ -217,6 +258,10 @@ def main(argv: List[str] | None = None) -> int:
     parser.add_argument("--root", default=None, help="install under this folder instead of $HOME")
     parser.add_argument("--notes", default=None, help="write MEE_KNOW_DIR into the config")
     parser.add_argument("--status", default=None, help="write MEE_KNOW_STATUS into the config")
+    parser.add_argument("--skill", action="store_true",
+                        help="install the Agent Skill into ~/.copilot/skills/ (VS Code, CLI-first)")
+    parser.add_argument("--vscode", action="store_true",
+                        help="install the VS Code CLI extension into ~/.vscode/extensions/")
     parser.add_argument("--selftest", action="store_true",
                         help="after installing, run the CLI on examples/")
     args = parser.parse_args(argv)
@@ -229,6 +274,8 @@ def main(argv: List[str] | None = None) -> int:
         status |= link_cli(root, args.dry_run)
     if not args.only_cli:
         status |= install(root, args.dry_run, args.only)
+    if args.skill or args.vscode:
+        status |= install_extras(root, args.dry_run, args.skill, args.vscode)
     if args.notes:
         write_config(root, args.notes, args.status or "")
     if not args.dry_run:

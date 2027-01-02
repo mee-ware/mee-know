@@ -22,7 +22,7 @@ from typing import Any, Dict, Optional
 
 from . import config
 
-SCHEMA_VERSION = "3"
+SCHEMA_VERSION = "4"
 
 
 def session_name(raw: Optional[str] = None) -> str:
@@ -132,7 +132,15 @@ CREATE TABLE IF NOT EXISTS notes (
     body TEXT,
     body_start INTEGER,
     dl INTEGER,
-    head TEXT
+    head TEXT,
+    okf_type TEXT,
+    tags TEXT,
+    stale_after TEXT,
+    generated_by TEXT,
+    generated_at TEXT,
+    verified_by TEXT,
+    trust TEXT,
+    okf_sources TEXT
 );
 CREATE TABLE IF NOT EXISTS postings (
     term TEXT NOT NULL,
@@ -149,9 +157,11 @@ CREATE TABLE IF NOT EXISTS sources (
     checked REAL
 );
 CREATE TABLE IF NOT EXISTS vectors (
-    path TEXT PRIMARY KEY,
+    path TEXT NOT NULL,
+    chunk INTEGER NOT NULL,
     dim INTEGER NOT NULL,
-    data BLOB NOT NULL
+    data BLOB NOT NULL,
+    PRIMARY KEY (path, chunk)
 );
 """
 

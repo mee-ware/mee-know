@@ -39,7 +39,47 @@ BUDGET_SHARE = {"door": 0.28, "status": 0.20, "triggers": 0.16, "results": 0.36}
 #: A source file is only hashed when it is a regular file of at most this size.
 MAX_SOURCE_BYTES = 32 * 1024 * 1024
 
-SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build"}
+#: Reciprocal Rank Fusion (Cormack, Clarke & Buttcher 2009): each ranked
+#: list contributes ``weight / (k + rank)`` with 1-based ranks, so scores
+#: never need calibration between unbounded BM25 and narrow-band cosine.
+#: Equal weights until the shipped eval corpus says otherwise.
+RRF_K = 60
+RRF_WEIGHT_BM25 = 1.0
+RRF_WEIGHT_KEYWORD = 1.0
+RRF_WEIGHT_SEMANTIC = 1.0
+RRF_POOL = 50  # candidates taken from each list before fusion
+
+#: OKF v0.2 trust tiers (SPEC §5.3): human-reviewed notes outrank
+#: machine-confirmed ones, which outrank unverified ones, all else equal.
+TRUST_BOOST = {"human-reviewed": 1.2, "machine-confirmed": 1.1, "unverified": 1.0}
+
+#: Qwen3-Embedding query instruction. Documents are embedded bare; only
+#: the query gets the prefix (worth 1-5 MTEB points on the model card).
+#: ``MEE_KNOW_EMBED_QUERY_INSTRUCTION=''`` disables it for other models.
+DEFAULT_EMBED_QUERY_INSTRUCTION = "Given a question, retrieve relevant notes that answer it"
+
+#: Long notes are embedded as overlapping passages instead of being cut at
+#: ``body[:6000]``; the best-scoring chunk represents the note.
+EMBED_CHUNK_CHARS = 1200
+EMBED_CHUNK_OVERLAP = 150
+EMBED_MAX_CHUNKS = 8
+
+#: Obsidian keeps its config, workspace and plugins in dotted folders inside
+#: the vault; they must never be indexed, linted or reviewed as notes.
+SKIP_DIRS = {
+    ".git", ".obsidian", ".trash", "node_modules", "__pycache__",
+    ".venv", "venv", "dist", "build",
+}
+
+#: OKF v0.2 reserves these root names for the catalog and the event log;
+#: they are generated metadata, not notes to index or lint.
+OKF_RESERVED = {"index.md", "log.md"}
+
+#: The briefing is read on every chat request by agents without hooks, so it
+#: has a much smaller budget than an injected block.
+DEFAULT_BRIEFING_BYTES = 3000
+BRIEFING_START = "<!-- MEE-KNOW:START -->"
+BRIEFING_END = "<!-- MEE-KNOW:END -->"
 
 RULE = (
     "Rules: don't invent; if the fact isn't here, say so; "
@@ -113,6 +153,7 @@ BACKEND = env("MEE_KNOW_BACKEND", "auto")
 SOURCE_ROOT = Path(env("MEE_KNOW_SOURCE_ROOT")).expanduser() if env("MEE_KNOW_SOURCE_ROOT") else None
 MAX_AGE_DAYS = env_int("MEE_KNOW_MAX_AGE_DAYS", 7)
 MAX_BYTES = env_int("MEE_KNOW_MAX_BYTES", DEFAULT_MAX_BYTES)
+BRIEFING_BYTES = env_int("MEE_KNOW_BRIEFING_BYTES", DEFAULT_BRIEFING_BYTES)
 MAX_FILES = env_int("MEE_KNOW_RESULT_FILES", 6, minimum=1)
 DEBUG = bool(env("MEE_KNOW_DEBUG"))
 EMBED_URL = env("MEE_KNOW_EMBED_URL", "http://127.0.0.1:8000/v1/embeddings")
@@ -121,6 +162,12 @@ EMBED_KEY = env("MEE_KNOW_EMBED_KEY", "mtplx")
 #: Seconds. Must stay well below the hooks' timeout: a slow endpoint falls back
 #: to words instead of eating the user's turn.
 EMBED_TIMEOUT = env_int("MEE_KNOW_EMBED_TIMEOUT_S", 3, minimum=1)
+# An explicitly empty value disables the prefix (other embedding models).
+EMBED_QUERY_INSTRUCTION = (
+    os.environ["MEE_KNOW_EMBED_QUERY_INSTRUCTION"].strip()
+    if "MEE_KNOW_EMBED_QUERY_INSTRUCTION" in os.environ
+    else DEFAULT_EMBED_QUERY_INSTRUCTION
+)
 
 
 def log_dir() -> Path:

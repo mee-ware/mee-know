@@ -143,6 +143,11 @@ def review_notes() -> List[Tuple[str, str, str]]:
     last = review_at()
     out: List[Tuple[str, str, str]] = []
     for path in sorted(config.BASE.rglob("*.md")) if config.BASE.is_dir() else []:
+        if path.name.lower() in config.OKF_RESERVED and path.parent == config.BASE:
+            continue
+        if any(part.startswith(".") or part in config.SKIP_DIRS
+               for part in path.relative_to(config.BASE).parts[:-1]):
+            continue  # .obsidian/, .trash/, .mee-log/ are not notes
         try:
             mtime = path.stat().st_mtime
         except OSError:

@@ -3,6 +3,95 @@
 Newest first. The versions before 1.9 were a single `bin/mee-know` script; 1.9
 is the same product as a package under `src/mee_know/`.
 
+## Unreleased — benchmark of the current code (2027-01-02)
+
+Measured the 42-note anonymised corpus from branch `benchmark-corpus-2027-01`
+(122 paraphrased English questions, 20 don't-know traps) on all three
+backends with the current code (RRF k=60, chunk embeddings). Full record and
+reproduction commands in `benchmarks/RESULTS-2027-01-02.md`.
+
+| backend | top-1 | top-6 | top-40 | clean traps |
+| --- | --- | --- | --- | --- |
+| `grep` | 85 | 114 | 119 | 0/20 |
+| `auto` | 85 | 111 | 120 | 0/20 |
+| `semantic` | 85 | 111 | 120 | 0/20 |
+
+Honest reading: RRF + dense fusion did not change top-1 here and slightly
+lowered top-6; `auto` and `semantic` are identical by design with a working
+endpoint; all 20 traps got a weak result (no relevance floor); the dense
+endpoint used for the measurement was the optional, reproducible
+`scripts/embedding-lsa.py` (TF-IDF + TruncatedSVD, scikit-learn as a dev-only
+dependency), **not Qwen3**, because no Qwen3/Ollama/TEI server was available.
+Words-only block: 3631 bytes average, ≈908 tokens at bytes/4, ≈67 ms per call.
+README, TUTORIAL and the research report now show these numbers; the 185-note
+v1.8 rows and `docs/LAUNCH.md` stay archived historical measurements.
+
+## Unreleased — P1 of the 2027-01-02 research roadmap
+
+Interop, still CLI-first and **no MCP**; no runtime dependency, no new tool
+definitions, no new agent hook. Tests in `tests/test_p1.py`.
+
+- **VS Code CLI extension** (`extensions/vscode/`): plain CommonJS, no npm
+  dependencies, no build step. Verified against the VS Code docs: chat
+  participants are deprecated (18/11/2026) and not supported in the Copilot
+  harness, and there is no pre-answer hook API, so the extension runs
+  `mee-know context -- "<question>"` via `child_process` (`shell: false`,
+  bounded, silent on failure) and opens chat with the block prefilled through
+  `workbench.action.chat.open` (`isPartialQuery`). Zero-code fallback assets
+  included, documented as less reliable. Opt-in installer flags `--vscode` and
+  `--skill` copy the assets (dry-run, backup and `--check` drift detection
+  included); they are outside the hook manifest.
+- **`mee-know briefing`**: bounded (3000 bytes by default), idempotent section
+  between `MEE-KNOW:START/END` markers in `AGENTS.md`, `CLAUDE.md` or
+  `.github/copilot-instructions.md`; only the marked section changes.
+  `MEE_KNOW_BRIEFING_BYTES` sets the cap.
+- **Agent Skill** (`skills/mee-know/SKILL.md`): on-demand instructions for the
+  CLI, registered in the extension via `chatSkills` (VS Code 1.109+); a test
+  keeps the two copies byte-identical.
+- **Obsidian compatibility**: `.obsidian/` and `.trash/` in `SKIP_DIRS`, exact
+  `backlinks` in `lint --json`, and `mee-know related <note>` (cached chunk
+  vectors or word overlap, never calls the endpoint). `docs/OBSIDIAN.md`
+  documents the vault fit; `docs/OBSIDIAN.md` and `extensions/vscode/README.md`
+  state the real limits, including the lack of automatic injection in VS Code.
+
+The 185-note / 112-question benchmark stays an archived v1.8 measurement; the
+cleaned corpus arrived on `benchmark-corpus-2027-01` and was measured with the
+current code (see the benchmark section above), completing item 5 of P0 as a
+measurement on a separate branch.
+
+## Unreleased — P0 of the 2027-01-02 research roadmap
+
+CLI-first, no MCP. The context path stays hook/CLI driven; nothing new is
+installed, no dependency is added and no tool definitions are added to any
+agent. P0 items, each with a test in `tests/test_p0.py` or
+`tests/test_p0_eval.py`:
+
+- **OKF v0.2 frontmatter.** `frontmatter.parse_okf` reads `type`, `tags`,
+  `status`, `stale_after`, `generated`, `verified` and `sources[]` from a small
+  indentation-aware YAML subset; `split()` no longer lets nested keys overwrite
+  top-level ones. Lifecycle and trust are honoured (`deprecated`, past
+  `stale_after`, human-reviewed > machine-confirmed > unverified). `lint` adds
+  informational OKF warnings; old notes are unaffected.
+- **OKF catalog and log.** `mee-know okf [--write]` previews or writes the
+  reserved `index.md` and an idempotent `log.md` entry. Reserved names are
+  never indexed or linted; hooks never generate files.
+- **Reciprocal Rank Fusion.** `_fuse` replaces the 8.0/1.5, 3.0/(r+1) and
+  20.0/(r+1) magic weights with `weight / (60 + rank)` over BM25, keyword and
+  semantic ranked lists.
+- **Qwen3 query prefix and chunked embeddings.** Queries get
+  `Instruct: ...\nQuery: ...` (`MEE_KNOW_EMBED_QUERY_INSTRUCTION=''` disables);
+  documents are embedded bare as bounded overlapping passages instead of
+  `body[:6000]`, one vector per chunk in the SQLite `vectors` table, best chunk
+  wins. Schema version 4.
+- **Shipped eval corpus + don't-know traps.** `tests/fixtures/eval/` (24 notes,
+  24 paraphrases, 24 traps), `scripts/eval.py --gate` and
+  `tests.test_p0_eval` in CI: 24/24 top-1 and 24/24 clean traps on `grep`.
+- **Docs drift.** `docs/TUTORIAL.md` and `CREDITS.md` no longer describe
+  `note-vectors.npz`, "v1.0 grep" or Supabase/pgvector as core;
+  `docs/LAUNCH.md` is marked as archived launch copy with early-run numbers;
+  README distinguishes the shipped regression corpus from the private
+  185-note benchmark.
+
 ## 1.9 — 2026-12-28
 
 Everything here comes from the two audits run with Arena.ai (v1.7 and v1.8),

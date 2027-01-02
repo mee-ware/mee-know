@@ -18,6 +18,8 @@ python3 scripts/install.py --dry-run    # print what it would write
 python3 scripts/install.py              # copy the hooks for the agents it finds
 python3 scripts/install.py --check      # compare installed files, exit 1 on drift
 python3 scripts/install.py --only-cli   # link the command, no hooks
+python3 scripts/install.py --skill      # Agent Skill for VS Code Copilot (CLI-first)
+python3 scripts/install.py --vscode     # VS Code CLI extension, no MCP server
 python3 scripts/install.py --selftest   # run the CLI on examples/
 ```
 

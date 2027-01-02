@@ -2,8 +2,9 @@
 
 This guide explains how mee-know works, why it exists, how to install it, and
 how to add the semantic layer (local Qwen embeddings) when the
-warehouse grows. The v1.0 in this repo is deliberately lean: grep, zero
-dependencies. Everything else is optional and only turns on when you need it.
+warehouse grows. The engine in this repo is deliberately lean: standard library
+only, no runtime dependencies. Everything else is optional and only turns on
+when you need it.
 
 ## 1. Why it exists
 
@@ -26,9 +27,10 @@ The method comes from two recent ideas:
   similarity helps, but alone it is not enough.
 
 The right architecture is the mix: OKF for the facts that must be exact, RAG
-for the rest, and a router that chooses. When the warehouse grows, hybrid
-search (exact words + vectors, e.g. BM25 + pgvector on Supabase) is the fast
-part.
+for the rest, and a router that chooses. Here the hybrid part is local: BM25
+words plus optional dense vectors over the same markdown, fused by rank. No
+hosted database is part of the engine (Supabase/pgvector was an early hosted
+experiment, not a dependency).
 
 ## 2. The three parts
 
@@ -39,21 +41,25 @@ part.
    what was done, what remains, what is open. It is the session log the model
    reads first.
 3. **The search.** `mee-know context "<question>"` builds the block: entry
-   door (rules, areas, map of the notes), first two sections of `STATUS.md`,
-   grep hits. If area, folder and question do not change, it reuses the block:
-   zero wait, zero wasted tokens.
+   door (rules, areas, map of the notes), recent sections of `STATUS.md`, and
+   BM25 hits (rank-fused with local embeddings when the endpoint answers). If
+   area, folder and question do not change, it reuses the block: zero wait,
+   zero wasted tokens.
 
 Everything lives in **git**: every change has a history, an author, a date.
 No hosted database, no account, no SaaS.
 
-## 3. v1.0: BM25 words + local embeddings, zero dependencies
+## 3. v1.9: BM25 words + local chunk embeddings, zero dependencies
 
 The CLI is Python 3.9+, standard library only. It needs no hosted service and
 sends nothing off the machine. Search is BM25 over a saved word index, fused
 with a local Qwen3-Embedding 0.6B ranking when the local OpenAI-compatible
 endpoint answers; when the endpoint is off, it uses words only. There is no
-index daemon: the word index and the note vectors are rebuilt only when a note
-changes. Results stay readable (file and line).
+index daemon: the word index (`postings`) and the chunk vectors (`vectors`) live
+in the SQLite `index.db` in the state directory and are rebuilt only when a note
+changes. Long notes become overlapping passages instead of being truncated, and
+the fusion is Reciprocal Rank Fusion (k=60), so no magic score weights need
+tuning. Results stay readable (file and line).
 
 Declared limit: a question with the wrong words can miss the note without the
 embedding ranking. That is what the `aliases` frontmatter is for.
@@ -116,28 +122,67 @@ Set `MEE_KNOW_CHAT_URL` and `MEE_KNOW_CHAT_MODEL` to turn it on; for a local
 reasoning model also set `MEE_KNOW_CHAT_NO_THINK=1`. No cloud service and no
 API key are needed. The generated notes still need a look and `mee-know lint`.
 
+### OKF v0.2 frontmatter (optional)
+
+Notes can carry the OKF v0.2 fields alongside the flat `title` / `description`
+/ `aliases` ones. The parser is a small indentation-aware subset of YAML,
+stdlib only; missing or invalid fields are reported by `lint` as informational
+warnings, never as errors, so existing notes keep working:
+
+```yaml
+---
+type: Note
+title: Widget with no availability
+description: what the widget shows when there are no free rows
+status: stable
+tags: [booking, widget]
+stale_after: 2030-01-01T00:00:00Z
+generated:
+  by: human:alice
+  at: 2026-12-19T09:00:00Z
+verified:
+  - {by: human:bob, at: 2026-12-21T10:00:00Z}
+sources:
+  - id: widget-spec
+    resource: https://example.com/widget
+---
+```
+
+`status: deprecated` (and the older `superseded`) excludes a note; a past
+`stale_after` excludes it too and shows up in `--explain`. `verified` decides
+the trust tier (`unverified` < `machine-confirmed` < `human-reviewed`), used as
+a tie-breaker in rank fusion. `mee-know okf` previews the OKF catalog,
+`mee-know okf --write` writes the reserved `index.md` and appends one
+idempotent line to `log.md`; hooks never generate files.
+
 ## 5. The full system (optional): local embeddings
 
-When the warehouse grows (thousands of notes, sessions, code), an index goes
-behind it, without touching the notes:
+When the warehouse grows (thousands of notes, sessions, code), the optional
+semantic layer goes behind it, without touching the notes:
 
-- **Note vectors** (`note-vectors.npz`): saved next to the state and rebuilt
-  only when a note changes. No search service in between: mee-know computes the
-  embedding and ranks the notes itself.
-- **Qwen3-Embedding-0.6B** (Apache-2.0): the embedding model, 1024 dimensions,
-  served locally by an OpenAI-compatible endpoint — in our setup MTPLX/MLX on
-  `:8000`. It weighs a little over 1 GB: it fits comfortably on an M2 Pro.
-- **MTPLX**: the local model server on Apple Silicon (chat and, in our setup,
-  embeddings). Optional: no LLM is needed for search.
-- **Supabase/Postgres** (free tier, 500 MB): the hosted alternative to the local
-  index, with pgvector and hybrid BM25 + vector search.
+- **Chunk vectors**: one embedding per overlapping passage of a long note,
+  cached in the `vectors` table of `index.db` alongside the word index. No
+  `.npz` file, no numpy, no search service in between: mee-know calls the
+  endpoint and ranks the notes itself. Rebuilt only when a note changes.
+- **Qwen3-Embedding-0.6B** (Apache-2.0): the recommended embedding model, 1024
+  dimensions, served locally by any OpenAI-compatible endpoint (`/v1/embeddings`).
+  Queries get the model's `Instruct: ...` / `Query: ...` prefix, documents are
+  embedded bare; set `MEE_KNOW_EMBED_QUERY_INSTRUCTION=''` for other models.
+  In our setup MTPLX/MLX serves it on `:8000`; Ollama or TEI work too. It weighs
+  a little over 1 GB: it fits comfortably on an M2 Pro.
+- **MTPLX**: our local model server on Apple Silicon. Optional: no LLM is
+  needed for search, and it is not installed or required by mee-know.
+- **Supabase/Postgres with pgvector**: an early hosted experiment, not part of
+  the engine and not a dependency. The index is local SQLite by design.
 
 The rule: the notes stay markdown, the index is replaceable, the LLM is
 optional. The brain is the warehouse, not the engine that searches it.
 
 In mee-know the word search is BM25, and when the embedding endpoint answers
-its ranking is fused with the words (`MEE_KNOW_BACKEND=auto`); `grep` forces
-words only, `semantic` forces the meaning ranking. Until 18/12/2026 we used
+its ranking is fused with the words and the keyword hits by Reciprocal Rank
+Fusion, k=60 (`MEE_KNOW_BACKEND=auto`); `grep` forces words only, `semantic`
+forces the meaning ranking. Notes verified by a human (OKF `verified`) win a tie
+over machine-confirmed or unverified notes. Until 18/12/2026 we used
 Agent Memory as an external search service; we removed it and the search now
 runs in-house.
 
@@ -169,22 +214,41 @@ is swapped when needed.
 ## 6. Measure, don't guess
 
 Before changing anything, test with real questions on your own notes, and keep
-some questions aside that you never tune on. Our latest run (19/12/2026): 185
-notes and 112 paraphrased Italian questions, counting where the expected note
-lands (top-1 / top-6 / top-40):
+some questions aside that you never tune on. The current run (2/1/2027), with
+the code in this repository (RRF k=60, chunk embeddings), uses the anonymised
+corpus on branch `benchmark-corpus-2027-01`: 42 English notes, 122 paraphrased
+questions, 20 don't-know traps. Where the expected note lands (top-1 / top-6 /
+top-40, of 122 answers):
 
-- word search only (BM25): 31 / 55 / 83
-- words + local embeddings (Qwen3-Embedding 0.6B, fused with the words): 58 / 87 / 104
+- words only (`grep`, BM25): 85 / 114 / 119
+- `auto` (RRF fusion with a local dense endpoint): 85 / 111 / 120
+- `semantic` (identical by design when the endpoint answers): 85 / 111 / 120
 
-A block averages 746 tokens (down from 2,687) and the search takes about 114 ms
-per question. We started from a plain note map in the prompt and an HTTP
-search service (Agent Memory) and moved to in-house embeddings; the numbers,
-the models we tried and the history are on the results page:
-https://mee-ware.github.io/mee-know/ . Rerun the same test with
-`scripts/misura-precisione.py` and your own questions file.
+The dense endpoint for this measurement is a reproducible TF-IDF +
+TruncatedSVD (LSA) server, `scripts/embedding-lsa.py`, **not Qwen3**: no Qwen3
+server was available, so these rows test the fusion and chunking path, not the
+model's quality. `auto` and `semantic` both use `_fuse()`. None of the 20 traps
+came back clean on any backend (0/20): there is no relevance floor yet, and the
+"don't invent" rule in the entry door is the only guard. The average words-only
+block is 3631 bytes (≈908 tokens at bytes/4) and a `context` call takes about
+67 ms including startup. Full record and exact commands:
+[benchmarks/RESULTS-2027-01-02.md](../benchmarks/RESULTS-2027-01-02.md).
 
-The trap test: three questions with a cited answer, two where the model must
-say "I don't know". If it invents, the memory is not ready.
+Archived historical run (19/12/2026, v1.8 fusion on a private 185-note / 112
+Italian-question corpus, not shipped): words 31 / 55 / 83, words + local
+Qwen3-Embedding 0.6B 58 / 87 / 104, average block 746 tokens, about 114 ms per
+question. The history and the models we tried are on the results page:
+https://mee-ware.github.io/mee-know/ . Those are not numbers of the current
+code; the launch texts in `docs/LAUNCH.md` are archived copy from an even
+earlier run. Rerun a similar test with `scripts/misura-precisione.py` or
+`scripts/eval.py` and your own questions file.
+
+The reproducible, shipped regression corpus is smaller and synthetic:
+`tests/fixtures/eval/` (24 notes, 24 paraphrased questions, 24 don't-know
+traps). `python3 scripts/eval.py --backend grep --gate` checks that every
+paraphrase is found and that no trap invents an answer; CI runs it through
+`tests.test_p0_eval`. The trap test: three questions with a cited answer, two
+where the model must say "I don't know". If it invents, the memory is not ready.
 
 ## 7. Costs
 
@@ -305,3 +369,31 @@ Measured after the rewrite on 1,000 notes: the first index build takes about
 1.25 s, a warm `context` with a new question about 0.17 s, a reused block about
 0.09 s, and the index reads no note whose mtime and size have not changed. The test suite that proves the
 paragraphs above is in `tests/test_v19_*.py`, one test per defect.
+
+## 11. Agents without hooks: VS Code, briefing, skill, Obsidian
+
+The model is CLI-first, **no MCP**: tool definitions and model-driven round-trips
+cost tokens on every message. VS Code has no pre-answer hook API, and its
+[Chat Participant API is deprecated](https://code.visualstudio.com/api/extension-guides/ai/chat)
+(18/11/2026) and not supported in the Copilot harness.
+
+- **VS Code** — `extensions/vscode/` is a small CommonJS extension with no npm
+  dependencies and no build step. The command "mee-know: Open chat with
+  context for a question" runs `mee-know context -- "<question>"` through
+  `child_process`, then opens chat with the block prefilled via
+  `workbench.action.chat.open`.
+  It is a one-keystroke adapter, not automatic injection; the extension README
+  also gives a zero-code `.github/copilot-instructions.md` + task fallback,
+  which is less reliable because it depends on the agent following instructions.
+- **Briefing** — `mee-know briefing --write --file AGENTS.md` writes rules,
+  areas, status and the note map between `MEE-KNOW:START/END` markers, bounded
+  by `MEE_KNOW_BRIEFING_BYTES` (3000). Idempotent: only the marked section
+  changes. In VS Code enable `chat.useAgentsMdFile` for `AGENTS.md`.
+- **Agent Skill** — `skills/mee-know/SKILL.md` teaches the agent when and how to
+  call the CLI; loaded on demand, no permanent token cost. Copy it to
+  `.github/skills/mee-know/`, or let the VS Code extension register its
+  byte-identical copy via `chatSkills` (1.109+).
+- **Obsidian** — see [OBSIDIAN.md](OBSIDIAN.md): the memory folder works as a
+  vault. `lint --json` now returns exact `backlinks`, and
+  `mee-know related <note>` gives related notes from cached chunk vectors or
+  word overlap without calling the embedding endpoint. No plugin, no MCP.

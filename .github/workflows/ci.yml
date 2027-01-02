@@ -59,7 +59,8 @@ jobs:
         run: |
           status=0
           for module in tests.test_mee_know tests.test_v19_engine tests.test_v19_sources \
-                        tests.test_v19_hooks tests.test_v19_docs tests.test_cattura_note; do
+                        tests.test_v19_hooks tests.test_v19_docs tests.test_cattura_note \
+                        tests.test_p0 tests.test_p0_eval tests.test_p1 tests.test_benchmark; do
             echo "::group::$module"
             log="$RUNNER_TEMP/$module.log"
             if ! python -m unittest -v "$module" > "$log" 2>&1; then
